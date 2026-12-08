@@ -1,8 +1,8 @@
 {
   "rdbms": {
-    "oltp_db": {
+    "PostgreSQL": {
       "databaseName": "${OLTP_DB}",
-      "pluginId": "postgresql",
+      "pluginId": "PostgreSQL",
       "accessType": 0,
       "hostname": "${OLTP_HOST}",
       "password": "${OLTP_PASSWORD}",

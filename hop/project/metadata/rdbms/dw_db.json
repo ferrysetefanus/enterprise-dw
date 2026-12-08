@@ -1,8 +1,8 @@
 {
   "rdbms": {
-    "dw_db": {
+    "PostgreSQL": {
       "databaseName": "${DW_DB}",
-      "pluginId": "postgresql",
+      "pluginId": "PostgreSQL",
       "accessType": 0,
       "hostname": "${DW_HOST}",
       "password": "${DW_PASSWORD}",
