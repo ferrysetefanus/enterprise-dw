@@ -1,0 +1,135 @@
+name: novaretail
+
+services:
+  pg-oltp:
+    image: postgres:16-alpine
+    container_name: novaretail-pg-oltp
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${OLTP_DB}
+      POSTGRES_USER: ${OLTP_USER}
+      POSTGRES_PASSWORD: ${OLTP_PASSWORD}
+      TZ: Asia/Jakarta
+    ports:
+      - "${OLTP_PORT:-5433}:5432"
+    volumes:
+      - pg_oltp_data:/var/lib/postgresql/data
+      - ./postgres-oltp/init.sql:/docker-entrypoint-initdb.d/10-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${OLTP_USER} -d ${OLTP_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    networks:
+      - novaretail
+
+  pg-dw:
+    image: postgres:16-alpine
+    container_name: novaretail-pg-dw
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DW_DB}
+      POSTGRES_USER: ${DW_USER}
+      POSTGRES_PASSWORD: ${DW_PASSWORD}
+      TZ: Asia/Jakarta
+    ports:
+      - "${DW_PORT:-5434}:5432"
+    volumes:
+      - pg_dw_data:/var/lib/postgresql/data
+      - ./postgres-dw/init.sql:/docker-entrypoint-initdb.d/10-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DW_USER} -d ${DW_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    networks:
+      - novaretail
+
+  hop-web:
+    image: apache/hop-web:2.10.0
+    container_name: novaretail-hop-web
+    restart: unless-stopped
+    environment:
+      HOP_PROJECT_FOLDER: /files/project
+      HOP_PROJECT_NAME: novaretail
+      HOP_PROJECT_CONFIG_FILE_NAME: project-config.json
+      HOP_ENVIRONMENT_NAME: dev
+      HOP_ENVIRONMENT_CONFIG_FILE_NAME_PATHS: /files/project/env-dev.json
+      HOP_LOG_LEVEL: Basic
+      HOP_WEB_PORT: 8080
+      TZ: Asia/Jakarta
+    ports:
+      - "8080:8080"
+    volumes:
+      - ../hop/project:/files/project
+      - ../data/landing:/files/data/landing
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/ui >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    networks:
+      - novaretail
+
+  hop-cli:
+    image: apache/hop:2.10.0
+    container_name: novaretail-hop-cli
+    restart: "no"
+    entrypoint: ["/bin/bash", "/opt/hop-cli/entrypoint.sh"]
+    environment:
+      HOP_PROJECT_FOLDER: /files/project
+      HOP_PROJECT_NAME: novaretail
+      HOP_PROJECT_CONFIG_FILE_NAME: project-config.json
+      HOP_ENVIRONMENT_NAME: dev
+      HOP_ENVIRONMENT_CONFIG_FILE_NAME_PATHS: /files/project/env-dev.json
+      HOP_LOG_LEVEL: Basic
+      TZ: Asia/Jakarta
+    working_dir: /files/project
+    command: ["sleep", "infinity"]
+    volumes:
+      - ../hop/project:/files/project
+      - ../data/landing:/files/data/landing
+      - ./hop-cli/entrypoint.sh:/opt/hop-cli/entrypoint.sh:ro
+    networks:
+      - novaretail
+
+  superset:
+    build:
+      context: ./superset
+      dockerfile: Dockerfile
+    image: novaretail/superset:4.1.1
+    container_name: novaretail-superset
+    restart: unless-stopped
+    environment:
+      SUPERSET_SECRET_KEY: ${SUPERSET_SECRET_KEY}
+      SUPERSET_ADMIN_USER: ${SUPERSET_ADMIN_USER}
+      SUPERSET_ADMIN_PASSWORD: ${SUPERSET_ADMIN_PASSWORD}
+      SUPERSET_ADMIN_EMAIL: ${SUPERSET_ADMIN_EMAIL}
+      SUPERSET_PORT: 8088
+      DW_URI: postgresql+psycopg2://${DW_USER}:${DW_PASSWORD}@pg-dw:5432/${DW_DB}
+      TZ: Asia/Jakarta
+    ports:
+      - "${SUPERSET_PORT:-8088}:8088"
+    volumes:
+      - superset_home:/app/superset_home
+    depends_on:
+      pg-dw:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8088/health >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 40
+      start_period: 60s
+    networks:
+      - novaretail
+
+volumes:
+  pg_oltp_data:
+  pg_dw_data:
+  superset_home:
+
+networks:
+  novaretail:
+    name: novaretail

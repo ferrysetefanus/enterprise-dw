@@ -1,0 +1,25 @@
+{
+  "rdbms": {
+    "dw_db": {
+      "databaseName": "${DW_DB}",
+      "pluginId": "postgresql",
+      "accessType": 0,
+      "hostname": "${DW_HOST}",
+      "password": "${DW_PASSWORD}",
+      "pluginName": "PostgreSQL",
+      "port": "${DW_PORT}",
+      "username": "${DW_USER}",
+      "attributes": {
+        "SUPPORTS_TIMESTAMP_DATA_TYPE": "Y",
+        "QUOTE_ALL_FIELDS": "N",
+        "SUPPORTS_BOOLEAN_DATA_TYPE": "Y",
+        "FORCE_IDENTIFIERS_TO_LOWERCASE": "N",
+        "PRESERVE_RESERVED_WORD_CASE": "Y",
+        "FORCE_IDENTIFIERS_TO_UPPERCASE": "N",
+        "PREFERRED_SCHEMA_NAME": "dw"
+      },
+      "manualUrl": "jdbc:postgresql://${DW_HOST}:${DW_PORT}/${DW_DB}"
+    }
+  },
+  "name": "dw_db"
+}

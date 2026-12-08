@@ -1,0 +1,69 @@
+{
+  "variables": [
+    {
+      "name": "PROJECT_HOME",
+      "value": "/files/project",
+      "description": "Apache Hop project root inside the Docker container."
+    },
+    {
+      "name": "LANDING_DIR",
+      "value": "/files/data/landing",
+      "description": "Daily CSV/JSON landing files produced by scripts/data_generator.py."
+    },
+    {
+      "name": "BATCH_NAME",
+      "value": "day1",
+      "description": "Active simulator batch: day1, day2, day3, day3b or perf_large."
+    },
+    {
+      "name": "OLTP_HOST",
+      "value": "pg-oltp",
+      "description": "Source OLTP PostgreSQL host."
+    },
+    {
+      "name": "OLTP_PORT",
+      "value": "5432",
+      "description": "Source OLTP PostgreSQL port inside the Docker network."
+    },
+    {
+      "name": "OLTP_DB",
+      "value": "novaretail_oltp",
+      "description": "Source OLTP database name."
+    },
+    {
+      "name": "OLTP_USER",
+      "value": "oltp_user",
+      "description": "Source OLTP database user."
+    },
+    {
+      "name": "OLTP_PASSWORD",
+      "value": "oltp_pass",
+      "description": "Source OLTP database password (local development only)."
+    },
+    {
+      "name": "DW_HOST",
+      "value": "pg-dw",
+      "description": "Data Warehouse PostgreSQL host."
+    },
+    {
+      "name": "DW_PORT",
+      "value": "5432",
+      "description": "Data Warehouse PostgreSQL port inside the Docker network."
+    },
+    {
+      "name": "DW_DB",
+      "value": "novaretail_dw",
+      "description": "Data Warehouse database name."
+    },
+    {
+      "name": "DW_USER",
+      "value": "dw_user",
+      "description": "Data Warehouse database user."
+    },
+    {
+      "name": "DW_PASSWORD",
+      "value": "dw_pass",
+      "description": "Data Warehouse database password (local development only)."
+    }
+  ]
+}

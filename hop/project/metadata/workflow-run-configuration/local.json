@@ -1,0 +1,10 @@
+{
+  "engineRunConfiguration": {
+    "Local": {
+      "safe_mode": false
+    }
+  },
+  "name": "local",
+  "description": "Local Docker execution (hop-cli / hop-web)",
+  "defaultSelection": true
+}
