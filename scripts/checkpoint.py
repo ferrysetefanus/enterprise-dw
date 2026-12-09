@@ -1,0 +1,196 @@
+#!/usr/bin/env python3
+"""Deterministic checkpoint manager for the NovaRetail course.
+
+For Phase 00 only `--prepare m01` is defined: it returns the whole platform to
+the clean Day 1 baseline (five empty DW schemas + OLTP Day 1 + landing/day1).
+Later phases extend PREPARE_STEPS with their replay SQL/Hop artefacts.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+from typing import Sequence
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from verifier_lib import (  # noqa: E402
+    CheckRunner,
+    fetch_all_dw,
+    fetch_one_dw,
+    fetch_one_oltp,
+    run_sql_dw,
+    run_sql_oltp,
+    service_states,
+)
+
+LANDING_ROOT = ROOT / "data" / "landing"
+PREPARE_TARGETS = ["m01"]
+
+
+def reset_dw_schemas() -> None:
+    run_sql_dw(
+        """
+        DROP SCHEMA IF EXISTS stg CASCADE;
+        DROP SCHEMA IF EXISTS dq  CASCADE;
+        DROP SCHEMA IF EXISTS ods CASCADE;
+        DROP SCHEMA IF EXISTS dw  CASCADE;
+        DROP SCHEMA IF EXISTS meta CASCADE;
+
+        CREATE SCHEMA stg;
+        CREATE SCHEMA dq;
+        CREATE SCHEMA ods;
+        CREATE SCHEMA dw;
+        CREATE SCHEMA meta;
+        """
+    )
+
+
+def reset_oltp() -> None:
+    run_sql_oltp(
+        """
+        TRUNCATE TABLE
+            pos_transaction_items,
+            pos_transactions,
+            ecom_order_items,
+            ecom_orders,
+            inventory_snapshots,
+            purchase_order_items,
+            purchase_orders,
+            products,
+            employees,
+            stores,
+            categories
+        RESTART IDENTITY CASCADE
+        """
+    )
+
+
+def reset_landing() -> None:
+    if LANDING_ROOT.exists():
+        shutil.rmtree(LANDING_ROOT)
+    LANDING_ROOT.mkdir(parents=True, exist_ok=True)
+
+
+def run_generator(batch: str) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "data_generator.py"), "--batch", batch],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        timeout=600,
+    )
+
+
+def csv_rows(path: Path) -> int:
+    with path.open(encoding="utf-8", newline="") as handle:
+        return max(0, sum(1 for _ in csv.DictReader(handle)))
+
+
+def json_rows(path: Path) -> int:
+    return len(json.loads(path.read_text(encoding="utf-8")))
+
+
+def verify_day1(runner: CheckRunner) -> None:
+    expected_oltp = {
+        "categories": 34,
+        "stores": 12,
+        "employees": 60,
+        "products": 150,
+        "pos_transactions": 7000,
+        "pos_transaction_items": 21000,
+        "ecom_orders": 1500,
+        "ecom_order_items": 4000,
+        "inventory_snapshots": 10800,
+        "purchase_orders": 600,
+        "purchase_order_items": 1200,
+    }
+    for table, expected in expected_oltp.items():
+        count = fetch_one_oltp(f"SELECT COUNT(*) FROM {table}")
+        runner.check_equal(f"OLTP {table} rows", int(count[0]) if count else 0, expected)
+
+    schemas = {
+        row[0]
+        for row in fetch_all_dw(
+            "SELECT schema_name FROM information_schema.schemata "
+            "WHERE schema_name IN ('stg','dq','ods','dw','meta')"
+        )
+    }
+    runner.check_equal("DW schemas created", schemas, {"stg", "dq", "ods", "dw", "meta"})
+
+    day1 = LANDING_ROOT / "day1"
+    runner.check_equal("landing day1 CRM rows", csv_rows(day1 / "crm_customers_day1.csv"), 500)
+    runner.check_equal("landing day1 promotion rows", csv_rows(day1 / "promotions_day1.csv"), 15)
+    runner.check_equal("landing day1 vendor rows", json_rows(day1 / "vendor_catalog_day1.json"), 20)
+    runner.check_equal("landing day1 FX rows", json_rows(day1 / "fx_rates_day1.json"), 270)
+
+
+def prepare(target: str) -> int:
+    runner = CheckRunner(f"Checkpoint --prepare {target}")
+
+    states = service_states()
+    for service in ("pg-oltp", "pg-dw"):
+        state = states.get(service, {})
+        runner.check(
+            f"Service {service} running/healthy",
+            state.get("state") == "running" and state.get("health") in ("healthy", ""),
+            f"state={state.get('state')}, health={state.get('health')}",
+        )
+    if runner.failed:
+        return runner.finish()
+
+    try:
+        reset_dw_schemas()
+        runner.check("DW schemas reset to stg/dq/ods/dw/meta", True)
+    except Exception as exc:
+        runner.check("DW schemas reset", False, str(exc))
+
+    try:
+        reset_oltp()
+        reset_landing()
+        runner.check("OLTP tables truncated and landing reset", True)
+    except Exception as exc:
+        runner.check("OLTP tables truncated and landing reset", False, str(exc))
+
+    result = run_generator("day1")
+    runner.check(
+        "data_generator --batch day1 exit code 0",
+        result.returncode == 0,
+        (result.stderr or result.stdout).strip().splitlines()[-1] if (result.stderr or result.stdout) else "",
+    )
+    if result.returncode != 0:
+        print(result.stdout)
+        print(result.stderr)
+        return runner.finish()
+
+    verify_day1(runner)
+    return runner.finish()
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="NovaRetail checkpoint manager")
+    parser.add_argument(
+        "--prepare",
+        required=True,
+        help="Target module checkpoint, e.g. m01",
+    )
+    args = parser.parse_args(argv)
+
+    if args.prepare not in PREPARE_TARGETS:
+        print(
+            f"[FAIL] Checkpoint '{args.prepare}' is not implemented yet. "
+            f"Available: {', '.join(PREPARE_TARGETS)}",
+            file=sys.stderr,
+        )
+        return 1
+
+    return prepare(args.prepare)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

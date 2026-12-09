@@ -53,3 +53,109 @@ Progres pembangunan seluruh 13 fase (Phase 00 – Phase 12) dilacak melalui GitH
 - Docker Desktop (dengan Docker Compose v2)
 - Python 3.10+
 - Git
+
+---
+
+## Quick Start
+
+```powershell
+# 1. Siapkan environment lokal (file .env tidak di-commit)
+Copy-Item infra/.env.example infra/.env
+
+# 2. Install dependensi Python untuk generator, checkpoint & verifier
+python -m pip install -r scripts/requirements.txt
+
+# 3. Bangun dan jalankan seluruh platform
+docker compose -f infra/docker-compose.yml up -d --build
+```
+
+Tunggu hingga seluruh service berstatus `healthy`:
+
+```powershell
+docker compose -f infra/docker-compose.yml ps
+```
+
+| Service | URL / Port | Kredensial |
+|---|---|---|
+| PostgreSQL OLTP | `localhost:5433` | `oltp_user` / `oltp_pass` (`novaretail_oltp`) |
+| PostgreSQL DW | `localhost:5434` | `dw_user` / `dw_pass` (`novaretail_dw`) |
+| Apache Hop Web | http://localhost:8080/ui | — |
+| Apache Superset | http://localhost:8088 | `admin` / `admin` |
+| Apache Hop CLI | `docker compose ... run --rm hop-cli ...` | on-demand |
+
+> Apache Superset otomatis mendaftarkan koneksi database **`NovaRetail DW (PostgreSQL)`** saat container pertama kali start.
+
+---
+
+## Alur Kerja Peserta
+
+### 1. Generate data sumber
+
+```powershell
+python scripts/data_generator.py --batch day1 --scale default
+python scripts/data_generator.py --batch day2 --scale default
+python scripts/data_generator.py --batch day3 --scale default
+python scripts/data_generator.py --batch day3b --scale default
+```
+
+Batch `perf_large` memuat ~1.000.000 baris sales melalui PostgreSQL `COPY`:
+
+```powershell
+python scripts/data_generator.py --batch perf_large --scale large
+```
+
+Semua data deterministik (`seed = 42`). File landing ditulis ke `data/landing/<batch>/` dan tidak di-commit.
+
+### 2. Reset ke checkpoint modul
+
+```powershell
+python scripts/checkpoint.py --prepare m01
+```
+
+Perintah ini mengosongkan lima schema DW (`stg`, `dq`, `ods`, `dw`, `meta`), mengosongkan OLTP, lalu memuat ulang Day 1. Modul berikutnya menambahkan replay step ke `scripts/checkpoint.py`.
+
+### 3. Jalankan pipeline Apache Hop
+
+Project Hop `novaretail` tersedia di `hop/project/` dan otomatis diregistrasi oleh container:
+
+```powershell
+docker compose -f infra/docker-compose.yml run --rm hop-cli `
+  hop-run.sh -j novaretail -e dev -r local `
+  -f /files/project/solution/m01/pl_m01_source_profile.hpl -p BATCH_NAME=day1
+```
+
+### 4. Verifikasi modul
+
+```powershell
+# Verifikasi solusi referensi (dipakai AI agent / CI)
+python modules/m01_architecture_profiling/verify.py --mode solution
+
+# Verifikasi pekerjaan peserta di workspace
+python modules/m01_architecture_profiling/verify.py --mode workspace
+
+# Semua verifier modul yang sudah tersedia
+python scripts/run_all_tests.py
+```
+
+### 5. Verifikasi Phase 00 secara live
+
+```powershell
+python modules/m00_platform_foundation/verify.py --mode solution
+```
+
+Verifier ini menjalankan ulang seluruh Acceptance Criteria Phase 00: health service Docker, HTTP Hop Web & Superset, generator `day1`–`day3b`, Hop CLI, dan `checkpoint.py --prepare m01`.
+
+---
+
+## Struktur Repositori
+
+```text
+enterprise-dw/
+├── docs/           # Kurikulum, arsitektur, rencana development & task spec
+├── infra/          # Docker Compose, init SQL, Superset bootstrap
+├── hop/project/    # Project Apache Hop (metadata, workspace, solution)
+├── data/landing/   # Output generator per batch (ignored)
+├── modules/        # Materi & verifier per modul (m00 .. m12)
+└── scripts/        # Generator, checkpoint, verifier library & test runner
+```
+

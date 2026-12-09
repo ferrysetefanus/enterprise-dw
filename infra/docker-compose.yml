@@ -1,0 +1,132 @@
+name: novaretail-dw
+
+services:
+  pg-oltp:
+    image: postgres:16-alpine
+    container_name: novaretail-pg-oltp
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${OLTP_DB:-novaretail_oltp}
+      POSTGRES_USER: ${OLTP_USER:-oltp_user}
+      POSTGRES_PASSWORD: ${OLTP_PASSWORD:-oltp_pass}
+      TZ: ${TZ:-Asia/Jakarta}
+    ports:
+      - "${OLTP_PORT_HOST:-5433}:5432"
+    volumes:
+      - pg-oltp-data:/var/lib/postgresql/data
+      - ./postgres-oltp/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${OLTP_USER:-oltp_user} -d ${OLTP_DB:-novaretail_oltp}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  pg-dw:
+    image: postgres:16-alpine
+    container_name: novaretail-pg-dw
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DW_DB:-novaretail_dw}
+      POSTGRES_USER: ${DW_USER:-dw_user}
+      POSTGRES_PASSWORD: ${DW_PASSWORD:-dw_pass}
+      TZ: ${TZ:-Asia/Jakarta}
+    ports:
+      - "${DW_PORT_HOST:-5434}:5432"
+    volumes:
+      - pg-dw-data:/var/lib/postgresql/data
+      - ./postgres-dw/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DW_USER:-dw_user} -d ${DW_DB:-novaretail_dw}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  hop-web:
+    image: apache/hop-web:2.10.0
+    container_name: novaretail-hop-web
+    restart: unless-stopped
+    environment:
+      HOP_LOG_LEVEL: ${HOP_LOG_LEVEL:-Basic}
+      HOP_PROJECT_FOLDER: /files/project
+      HOP_PROJECT_NAME: novaretail
+      HOP_ENVIRONMENT_NAME: dev
+      HOP_ENVIRONMENT_CONFIG_FILE_NAME_PATHS: /files/project/env-dev.json
+      HOP_AUDIT_FOLDER: /tmp/hop-web-audit
+    ports:
+      - "${HOP_WEB_PORT:-8080}:8080"
+    volumes:
+      - ../hop/project:/files/project
+      - ../data/landing:/files/data/landing
+    depends_on:
+      pg-oltp:
+        condition: service_healthy
+      pg-dw:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/ui >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+      start_period: 45s
+
+  hop-cli:
+    image: apache/hop:2.10.0
+    container_name: novaretail-hop-cli
+    profiles: ["tools"]
+    entrypoint: ["/bin/bash", "/files/hop/hop-cli-entrypoint.sh"]
+    environment:
+      PATH: /opt/hop:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+      HOP_LOG_LEVEL: ${HOP_LOG_LEVEL:-Basic}
+      HOP_PROJECT_FOLDER: /files/project
+      HOP_PROJECT_NAME: novaretail
+      HOP_PROJECT_CONFIG_FILE_NAME: project-config.json
+      HOP_ENVIRONMENT_NAME: dev
+      HOP_ENVIRONMENT_CONFIG_FILE_NAME_PATHS: /files/project/env-dev.json
+      HOP_AUDIT_FOLDER: /files/audit
+    volumes:
+      - ../hop/project:/files/project
+      - ../data/landing:/files/data/landing
+      - ./hop:/files/hop:ro
+      - ../hop/audit:/files/audit
+    depends_on:
+      pg-oltp:
+        condition: service_healthy
+      pg-dw:
+        condition: service_healthy
+    network_mode: default
+
+  superset:
+    build:
+      context: ./superset
+      dockerfile: Dockerfile
+    container_name: novaretail-superset
+    restart: unless-stopped
+    environment:
+      SUPERSET_SECRET_KEY: ${SUPERSET_SECRET_KEY:-novaretail-dev-secret-key-change-me}
+      SUPERSET_ADMIN_USER: ${SUPERSET_ADMIN_USER:-admin}
+      SUPERSET_ADMIN_PASSWORD: ${SUPERSET_ADMIN_PASSWORD:-admin}
+      SUPERSET_ADMIN_EMAIL: ${SUPERSET_ADMIN_EMAIL:-admin@novaretail.local}
+      SUPERSET_CONFIG_PATH: /app/pythonpath/superset_config.py
+      SUPERSET_METADATA_DB_URI: sqlite:////app/superset_home/superset.db
+      DW_SQLALCHEMY_URI: postgresql+psycopg2://${DW_USER:-dw_user}:${DW_PASSWORD:-dw_pass}@pg-dw:5432/${DW_DB:-novaretail_dw}
+      PYTHONUNBUFFERED: "1"
+    ports:
+      - "${SUPERSET_PORT:-8088}:8088"
+    volumes:
+      - superset-home:/app/superset_home
+    depends_on:
+      pg-dw:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8088/health >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 10s
+      retries: 40
+      start_period: 90s
+
+volumes:
+  pg-oltp-data:
+  pg-dw-data:
+  superset-home:

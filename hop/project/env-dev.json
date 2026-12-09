@@ -1,0 +1,65 @@
+{
+  "description": "NovaRetail local Docker development environment",
+  "variables": [
+    {
+      "name": "LANDING_DIR",
+      "value": "/files/data/landing",
+      "description": "Root folder containing the per-batch CSV and JSON drops"
+    },
+    {
+      "name": "BATCH_NAME",
+      "value": "day1",
+      "description": "Default synthetic batch name"
+    },
+    {
+      "name": "OLTP_HOST",
+      "value": "pg-oltp",
+      "description": "PostgreSQL OLTP service host"
+    },
+    {
+      "name": "OLTP_PORT",
+      "value": "5432",
+      "description": "PostgreSQL OLTP service port inside the Compose network"
+    },
+    {
+      "name": "OLTP_DB",
+      "value": "novaretail_oltp",
+      "description": "OLTP database name"
+    },
+    {
+      "name": "OLTP_USER",
+      "value": "oltp_user",
+      "description": "OLTP database user"
+    },
+    {
+      "name": "OLTP_PASSWORD",
+      "value": "oltp_pass",
+      "description": "OLTP database password (local development only)"
+    },
+    {
+      "name": "DW_HOST",
+      "value": "pg-dw",
+      "description": "PostgreSQL data warehouse service host"
+    },
+    {
+      "name": "DW_PORT",
+      "value": "5432",
+      "description": "PostgreSQL data warehouse service port inside the Compose network"
+    },
+    {
+      "name": "DW_DB",
+      "value": "novaretail_dw",
+      "description": "Data warehouse database name"
+    },
+    {
+      "name": "DW_USER",
+      "value": "dw_user",
+      "description": "Data warehouse database user"
+    },
+    {
+      "name": "DW_PASSWORD",
+      "value": "dw_pass",
+      "description": "Data warehouse password (local development only)"
+    }
+  ]
+}

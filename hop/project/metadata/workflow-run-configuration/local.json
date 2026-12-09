@@ -1,0 +1,11 @@
+{
+  "engineRunConfiguration": {
+    "Local": {
+      "safe_mode": false
+    }
+  },
+  "name": "local",
+  "configurationVariables": [],
+  "description": "Local native workflow engine",
+  "defaultSelection": true
+}

@@ -34,10 +34,12 @@ Membangun fondasi infrastruktur lokal 100% Docker Compose (`pg-oltp`, `pg-dw`, `
 - **Hop Project Config**: `${PROJECT_HOME}` terpetakan ke `/files/project`; `env-dev.json` menyimpan variabel `${LANDING_DIR}=/files/data/landing`, `${OLTP_HOST}=pg-oltp`, `${DW_HOST}=pg-dw`, dll.
 
 ## 5. Acceptance Criteria (Definition of Done)
-Semua perintah berikut WAJIB berhasil dengan exit code `0`:
+Semua perintah berikut WAJIB berhasil dengan exit code `0`, kecuali item 5 yang
+memakai exit code `1` bawaan Apache Hop untuk `-h` dan divalidasi melalui banner
+usage-nya.
 1. `docker compose -f infra/docker-compose.yml up -d --build` -> seluruh service `pg-oltp`, `pg-dw`, `hop-web`, `superset` berstatus `healthy`/`running`.
 2. `http://localhost:8080/ui` (Hop Web) merespons HTTP 200; `http://localhost:8088/health` (Superset) merespons HTTP 200.
 3. `python scripts/data_generator.py --batch day1 --scale default` berjalan sukses dan mengisi `pg-oltp` serta `data/landing/day1/` (verifikasi jumlah baris non-zero untuk seluruh 11 tabel OLTP dan 4 file landing).
 4. `python scripts/data_generator.py --batch day2 --scale default`, `--batch day3`, `--batch day3b` semua berjalan sukses tanpa error dan file landing masing-masing tercipta.
-5. `docker compose -f infra/docker-compose.yml run --rm hop-cli hop-run.sh -h` berjalan sukses (membuktikan Hop CLI runner siap dipakai).
+5. `docker compose -f infra/docker-compose.yml run --rm hop-cli hop-run.sh -h` mencetak banner usage (`Usage: <main class>` dan `Displays this help message`). Exit code `1` diterima karena merupakan perilaku bawaan Apache Hop 2.10.0 untuk `-h`; verifier memvalidasi banner usage, bukan exit code.
 6. `python scripts/checkpoint.py --prepare m01` mengembalikan environment bersih ke state Day 1 dengan exit code `0`.
