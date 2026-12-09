@@ -1,0 +1,15 @@
+* text=auto
+.gitattributes text eol=lf
+
+# Shell scripts are bind-mounted into Linux containers and must keep LF.
+*.sh text eol=lf
+Dockerfile text eol=lf
+
+# Cross-platform source/config files used by Docker and Apache Hop.
+*.py text eol=lf
+*.sql text eol=lf
+*.json text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.md text eol=lf
+*.csv text eol=lf
