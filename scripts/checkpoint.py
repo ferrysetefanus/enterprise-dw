@@ -4,7 +4,8 @@
 `--prepare m01` returns the platform to the clean Day 1 baseline (five empty
 DW schemas + OLTP Day 1 + landing/day1). `--prepare m02` additionally replays
 Modul 01: creates `meta.source_profile_snapshot` and runs the profiling
-pipeline. Later phases extend PREPARE_TARGETS with their replay artefacts.
+pipeline. `--prepare m03` replays Modul 01 and Modul 02 (staging extraction for
+day1). Later phases extend PREPARE_TARGETS with their replay artefacts.
 """
 from __future__ import annotations
 
@@ -36,7 +37,11 @@ M01_PROFILE_SQL = (
     ROOT / "modules" / "m01_architecture_profiling" / "sql" / "01_create_profile_table.sql"
 )
 M01_PIPELINE = "solution/m01/pl_m01_source_profile.hpl"
-PREPARE_TARGETS = ["m01", "m02"]
+M02_STAGING_SQL = (
+    ROOT / "modules" / "m02_staging_extraction" / "sql" / "01_create_staging_and_watermark.sql"
+)
+M02_WORKFLOW = "solution/m02/wf_extract_all.hwf"
+PREPARE_TARGETS = ["m01", "m02", "m03"]
 
 
 def reset_dw_schemas() -> None:
@@ -172,6 +177,65 @@ def apply_m01(runner: CheckRunner) -> None:
     )
 
 
+def apply_m02(runner: CheckRunner) -> None:
+    """Replay Modul 02: create staging/watermark and extract day1."""
+    try:
+        sql = M02_STAGING_SQL.read_text(encoding="utf-8")
+        run_sql_dw(sql)
+        runner.check("M02 staging and watermark tables created", True)
+    except Exception as exc:
+        runner.check("M02 staging and watermark tables created", False, str(exc))
+        return
+
+    result = run_hop_file(M02_WORKFLOW, params={"BATCH_NAME": "day1"}, timeout=900)
+    tail = ""
+    combined = (result.stderr or result.stdout or "").strip()
+    if combined:
+        tail = combined.splitlines()[-1]
+    runner.check("M02 wf_extract_all day1 exit code 0", result.returncode == 0, tail)
+    if result.returncode != 0:
+        print(result.stdout)
+        print(result.stderr)
+        return
+
+    expected = {
+        "categories": 34,
+        "products": 150,
+        "stores": 12,
+        "employees": 60,
+        "pos_transactions": 7000,
+        "pos_transaction_items": 21000,
+        "ecom_orders": 1500,
+        "ecom_order_items": 4000,
+        "inventory_snapshots": 10800,
+        "purchase_orders": 600,
+        "purchase_order_items": 1200,
+        "crm_customers": 500,
+        "promotions": 15,
+        "vendor_catalog": 20,
+        "fx_rates": 270,
+    }
+    for table, count in expected.items():
+        row = fetch_one_dw(
+            f"SELECT COUNT(*) FROM stg.{table} WHERE _batch_name = 'day1'"
+        )
+        runner.check_equal(
+            f"M02 staging day1 {table} rows",
+            int(row[0]) if row else 0,
+            count,
+        )
+
+    wm = fetch_one_dw(
+        "SELECT COUNT(*) FROM meta.etl_watermark "
+        "WHERE last_batch_name = 'day1'"
+    )
+    runner.check_equal(
+        "M02 watermarks advanced for day1 sources",
+        int(wm[0]) if wm else 0,
+        15,
+    )
+
+
 def prepare(target: str) -> int:
     runner = CheckRunner(f"Checkpoint --prepare {target}")
 
@@ -211,8 +275,10 @@ def prepare(target: str) -> int:
         return runner.finish()
 
     verify_day1(runner)
-    if target == "m02":
+    if target in ("m02", "m03"):
         apply_m01(runner)
+    if target == "m03":
+        apply_m02(runner)
     return runner.finish()
 
 
@@ -221,7 +287,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--prepare",
         required=True,
-        help="Target module checkpoint, e.g. m01 or m02",
+        help="Target module checkpoint, e.g. m01, m02 or m03",
     )
     args = parser.parse_args(argv)
 

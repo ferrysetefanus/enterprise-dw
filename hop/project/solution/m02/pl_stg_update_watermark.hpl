@@ -1,0 +1,253 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<pipeline>
+  <info>
+    <name>pl_stg_update_watermark</name>
+    <name_sync_with_filename>Y</name_sync_with_filename>
+    <description>pl_stg_update_watermark</description>
+    <extended_description/>
+    <pipeline_version/>
+    <pipeline_type>Normal</pipeline_type>
+    <parameters>
+      <parameter>
+        <name>BATCH_NAME</name>
+        <default_value>day1</default_value>
+        <description>Synthetic batch name (day1, day2, ...)</description>
+      </parameter>
+    </parameters>
+    <capture_transform_performance>N</capture_transform_performance>
+    <transform_performance_capturing_delay>1000</transform_performance_capturing_delay>
+    <transform_performance_capturing_size_limit>100</transform_performance_capturing_size_limit>
+    <created_user>AI Agent</created_user>
+    <created_date>2026/12/09 00:00:00.000</created_date>
+    <modified_user>AI Agent</modified_user>
+    <modified_date>2026/12/09 00:00:00.000</modified_date>
+    <key_for_session_key/>
+    <is_key_private>N</is_key_private>
+  </info>
+  <notepads>
+    <notepad>
+      <note>#Story
+Advance each source watermark
+to the maximum source timestamp
+after a successful extraction.</note>
+      <xloc>0</xloc>
+      <yloc>0</yloc>
+      <width>224</width>
+      <heigth>96</heigth>
+      <fontname>Noto Sans</fontname>
+      <fontsize>10</fontsize>
+      <fontbold>N</fontbold>
+      <fontitalic>N</fontitalic>
+      <fontcolorred>14</fontcolorred>
+      <fontcolorgreen>58</fontcolorgreen>
+      <fontcolorblue>90</fontcolorblue>
+      <backgroundcolorred>201</backgroundcolorred>
+      <backgroundcolorgreen>232</backgroundcolorgreen>
+      <backgroundcolorblue>251</backgroundcolorblue>
+      <bordercolorred>14</bordercolorred>
+      <bordercolorgreen>58</bordercolorgreen>
+      <bordercolorblue>90</bordercolorblue>
+    </notepad>
+    <notepad>
+      <note>#HowToTest
+Run once after all extractor
+pipelines have completed for
+the active BATCH_NAME.</note>
+      <xloc>256</xloc>
+      <yloc>0</yloc>
+      <width>352</width>
+      <heigth>96</heigth>
+      <fontname>Noto Sans</fontname>
+      <fontsize>10</fontsize>
+      <fontbold>N</fontbold>
+      <fontitalic>N</fontitalic>
+      <fontcolorred>14</fontcolorred>
+      <fontcolorgreen>58</fontcolorgreen>
+      <fontcolorblue>90</fontcolorblue>
+      <backgroundcolorred>138</backgroundcolorred>
+      <backgroundcolorgreen>226</backgroundcolorgreen>
+      <backgroundcolorblue>52</backgroundcolorblue>
+      <bordercolorred>14</bordercolorred>
+      <bordercolorgreen>58</bordercolorgreen>
+      <bordercolorblue>90</bordercolorblue>
+    </notepad>
+    <notepad>
+      <note>#Author: NovaRetail Course
+&amp; DeepSeek V4.1 Flash (AI Agent)
+#Date: 2026-12-09
+#Copyright: NovaRetail</note>
+      <xloc>640</xloc>
+      <yloc>0</yloc>
+      <width>448</width>
+      <heigth>96</heigth>
+      <fontname>Noto Sans</fontname>
+      <fontsize>10</fontsize>
+      <fontbold>N</fontbold>
+      <fontitalic>N</fontitalic>
+      <fontcolorred>14</fontcolorred>
+      <fontcolorgreen>58</fontcolorgreen>
+      <fontcolorblue>90</fontcolorblue>
+      <backgroundcolorred>201</backgroundcolorred>
+      <backgroundcolorgreen>232</backgroundcolorgreen>
+      <backgroundcolorblue>251</backgroundcolorblue>
+      <bordercolorred>14</bordercolorred>
+      <bordercolorgreen>58</bordercolorgreen>
+      <bordercolorblue>90</bordercolorblue>
+    </notepad>
+  </notepads>
+
+  <order>
+    <hop>
+      <from>One Row</from>
+      <to>Advance Watermarks</to>
+      <enabled>Y</enabled>
+    </hop>
+  </order>
+  <transform>
+    <name>One Row</name>
+    <type>RowGenerator</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name/>
+    </partitioning>
+    <fields>
+    </fields>
+    <limit>1</limit>
+    <never_ending>N</never_ending>
+    <interval_in_ms>5000</interval_in_ms>
+    <row_time_field>now</row_time_field>
+    <last_time_field>FiveSecondsAgo</last_time_field>
+    <attributes/>
+    <GUI>
+      <xloc>64</xloc>
+      <yloc>160</yloc>
+    </GUI>
+  </transform>
+  <transform>
+    <name>Advance Watermarks</name>
+    <type>ExecSql</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name/>
+    </partitioning>
+    <connection>dw_db</connection>
+    <execute_each_row>N</execute_each_row>
+    <single_statement>N</single_statement>
+    <replace_variables>Y</replace_variables>
+    <quoteString>N</quoteString>
+    <sql>UPDATE meta.etl_watermark w
+SET last_watermark_ts = s.max_ts,
+    last_batch_name = '${BATCH_NAME}',
+    updated_at = CURRENT_TIMESTAMP
+FROM (SELECT MAX(updated_at) AS max_ts FROM stg.categories WHERE _batch_name = '${BATCH_NAME}') s
+WHERE w.source_name = 'categories' AND s.max_ts IS NOT NULL;
+UPDATE meta.etl_watermark w
+SET last_watermark_ts = s.max_ts,
+    last_batch_name = '${BATCH_NAME}',
+    updated_at = CURRENT_TIMESTAMP
+FROM (SELECT MAX(updated_at) AS max_ts FROM stg.products WHERE _batch_name = '${BATCH_NAME}') s
+WHERE w.source_name = 'products' AND s.max_ts IS NOT NULL;
+UPDATE meta.etl_watermark w
+SET last_watermark_ts = s.max_ts,
+    last_batch_name = '${BATCH_NAME}',
+    updated_at = CURRENT_TIMESTAMP
+FROM (SELECT MAX(updated_at) AS max_ts FROM stg.stores WHERE _batch_name = '${BATCH_NAME}') s
+WHERE w.source_name = 'stores' AND s.max_ts IS NOT NULL;
+UPDATE meta.etl_watermark w
+SET last_watermark_ts = s.max_ts,
+    last_batch_name = '${BATCH_NAME}',
+    updated_at = CURRENT_TIMESTAMP
+FROM (SELECT MAX(updated_at) AS max_ts FROM stg.employees WHERE _batch_name = '${BATCH_NAME}') s
+WHERE w.source_name = 'employees' AND s.max_ts IS NOT NULL;
+UPDATE meta.etl_watermark w
+SET last_watermark_ts = s.max_ts,
+    last_batch_name = '${BATCH_NAME}',
+    updated_at = CURRENT_TIMESTAMP
+FROM (SELECT MAX(updated_at) AS max_ts FROM stg.pos_transactions WHERE _batch_name = '${BATCH_NAME}') s
+WHERE w.source_name = 'pos_transactions' AND s.max_ts IS NOT NULL;
+UPDATE meta.etl_watermark w
+SET last_watermark_ts = s.max_ts,
+    last_batch_name = '${BATCH_NAME}',
+    updated_at = CURRENT_TIMESTAMP
+FROM (SELECT MAX(updated_at) AS max_ts FROM stg.pos_transaction_items WHERE _batch_name = '${BATCH_NAME}') s
+WHERE w.source_name = 'pos_transaction_items' AND s.max_ts IS NOT NULL;
+UPDATE meta.etl_watermark w
+SET last_watermark_ts = s.max_ts,
+    last_batch_name = '${BATCH_NAME}',
+    updated_at = CURRENT_TIMESTAMP
+FROM (SELECT MAX(updated_at) AS max_ts FROM stg.ecom_orders WHERE _batch_name = '${BATCH_NAME}') s
+WHERE w.source_name = 'ecom_orders' AND s.max_ts IS NOT NULL;
+UPDATE meta.etl_watermark w
+SET last_watermark_ts = s.max_ts,
+    last_batch_name = '${BATCH_NAME}',
+    updated_at = CURRENT_TIMESTAMP
+FROM (SELECT MAX(updated_at) AS max_ts FROM stg.ecom_order_items WHERE _batch_name = '${BATCH_NAME}') s
+WHERE w.source_name = 'ecom_order_items' AND s.max_ts IS NOT NULL;
+UPDATE meta.etl_watermark w
+SET last_watermark_ts = s.max_ts,
+    last_batch_name = '${BATCH_NAME}',
+    updated_at = CURRENT_TIMESTAMP
+FROM (SELECT MAX(updated_at) AS max_ts FROM stg.inventory_snapshots WHERE _batch_name = '${BATCH_NAME}') s
+WHERE w.source_name = 'inventory_snapshots' AND s.max_ts IS NOT NULL;
+UPDATE meta.etl_watermark w
+SET last_watermark_ts = s.max_ts,
+    last_batch_name = '${BATCH_NAME}',
+    updated_at = CURRENT_TIMESTAMP
+FROM (SELECT MAX(updated_at) AS max_ts FROM stg.purchase_orders WHERE _batch_name = '${BATCH_NAME}') s
+WHERE w.source_name = 'purchase_orders' AND s.max_ts IS NOT NULL;
+UPDATE meta.etl_watermark w
+SET last_watermark_ts = s.max_ts,
+    last_batch_name = '${BATCH_NAME}',
+    updated_at = CURRENT_TIMESTAMP
+FROM (SELECT MAX(updated_at) AS max_ts FROM stg.purchase_order_items WHERE _batch_name = '${BATCH_NAME}') s
+WHERE w.source_name = 'purchase_order_items' AND s.max_ts IS NOT NULL;
+UPDATE meta.etl_watermark w
+SET last_watermark_ts = s.max_ts,
+    last_batch_name = '${BATCH_NAME}',
+    updated_at = CURRENT_TIMESTAMP
+FROM (SELECT MAX(updated_at) AS max_ts FROM stg.crm_customers WHERE _batch_name = '${BATCH_NAME}') s
+WHERE w.source_name = 'crm_customers' AND s.max_ts IS NOT NULL;
+UPDATE meta.etl_watermark w
+SET last_watermark_ts = s.max_ts,
+    last_batch_name = '${BATCH_NAME}',
+    updated_at = CURRENT_TIMESTAMP
+FROM (SELECT MAX(updated_at) AS max_ts FROM stg.promotions WHERE _batch_name = '${BATCH_NAME}') s
+WHERE w.source_name = 'promotions' AND s.max_ts IS NOT NULL;
+UPDATE meta.etl_watermark w
+SET last_watermark_ts = s.max_ts,
+    last_batch_name = '${BATCH_NAME}',
+    updated_at = CURRENT_TIMESTAMP
+FROM (SELECT MAX(updated_at) AS max_ts FROM stg.vendor_catalog WHERE _batch_name = '${BATCH_NAME}') s
+WHERE w.source_name = 'vendor_catalog' AND s.max_ts IS NOT NULL;
+UPDATE meta.etl_watermark w
+SET last_watermark_ts = s.max_ts,
+    last_batch_name = '${BATCH_NAME}',
+    updated_at = CURRENT_TIMESTAMP
+FROM (SELECT MAX(rate_date)::timestamp AS max_ts FROM stg.fx_rates WHERE _batch_name = '${BATCH_NAME}') s
+WHERE w.source_name = 'fx_rates' AND s.max_ts IS NOT NULL;</sql>
+    <set_params>N</set_params>
+    <insert_field/>
+    <update_field/>
+    <delete_field/>
+    <read_field/>
+    <arguments>
+    </arguments>
+    <attributes/>
+    <GUI>
+      <xloc>288</xloc>
+      <yloc>160</yloc>
+    </GUI>
+  </transform>
+
+  <transform_error_handling>
+  </transform_error_handling>
+  <attributes/>
+</pipeline>

@@ -1,0 +1,531 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<pipeline>
+  <info>
+    <name>pl_stg_extract_oltp_master</name>
+    <name_sync_with_filename>Y</name_sync_with_filename>
+    <description>pl_stg_extract_oltp_master</description>
+    <extended_description/>
+    <pipeline_version/>
+    <pipeline_type>Normal</pipeline_type>
+    <parameters>
+      <parameter>
+        <name>BATCH_NAME</name>
+        <default_value>day1</default_value>
+        <description>Synthetic batch name (day1, day2, ...)</description>
+      </parameter>
+    </parameters>
+    <capture_transform_performance>N</capture_transform_performance>
+    <transform_performance_capturing_delay>1000</transform_performance_capturing_delay>
+    <transform_performance_capturing_size_limit>100</transform_performance_capturing_size_limit>
+    <created_user>AI Agent</created_user>
+    <created_date>2026/12/09 00:00:00.000</created_date>
+    <modified_user>AI Agent</modified_user>
+    <modified_date>2026/12/09 00:00:00.000</modified_date>
+    <key_for_session_key/>
+    <is_key_private>N</is_key_private>
+  </info>
+  <notepads>
+    <notepad>
+      <note>#Story
+Extract changed categories and
+products using the watermark,
+then land the delta in stg.</note>
+      <xloc>0</xloc>
+      <yloc>0</yloc>
+      <width>224</width>
+      <heigth>96</heigth>
+      <fontname>Noto Sans</fontname>
+      <fontsize>10</fontsize>
+      <fontbold>N</fontbold>
+      <fontitalic>N</fontitalic>
+      <fontcolorred>14</fontcolorred>
+      <fontcolorgreen>58</fontcolorgreen>
+      <fontcolorblue>90</fontcolorblue>
+      <backgroundcolorred>201</backgroundcolorred>
+      <backgroundcolorgreen>232</backgroundcolorgreen>
+      <backgroundcolorblue>251</backgroundcolorblue>
+      <bordercolorred>14</bordercolorred>
+      <bordercolorgreen>58</bordercolorgreen>
+      <bordercolorblue>90</bordercolorblue>
+    </notepad>
+    <notepad>
+      <note>#HowToTest
+Run after checkpoint m01
+with BATCH_NAME=day1 or day2.
+Idempotent: prepare-batch
+deletes the same batch first.</note>
+      <xloc>256</xloc>
+      <yloc>0</yloc>
+      <width>352</width>
+      <heigth>96</heigth>
+      <fontname>Noto Sans</fontname>
+      <fontsize>10</fontsize>
+      <fontbold>N</fontbold>
+      <fontitalic>N</fontitalic>
+      <fontcolorred>14</fontcolorred>
+      <fontcolorgreen>58</fontcolorgreen>
+      <fontcolorblue>90</fontcolorblue>
+      <backgroundcolorred>138</backgroundcolorred>
+      <backgroundcolorgreen>226</backgroundcolorgreen>
+      <backgroundcolorblue>52</backgroundcolorblue>
+      <bordercolorred>14</bordercolorred>
+      <bordercolorgreen>58</bordercolorgreen>
+      <bordercolorblue>90</bordercolorblue>
+    </notepad>
+    <notepad>
+      <note>#Author: NovaRetail Course
+&amp; DeepSeek V4.1 Flash (AI Agent)
+#Date: 2026-12-09
+#Copyright: NovaRetail</note>
+      <xloc>640</xloc>
+      <yloc>0</yloc>
+      <width>448</width>
+      <heigth>96</heigth>
+      <fontname>Noto Sans</fontname>
+      <fontsize>10</fontsize>
+      <fontbold>N</fontbold>
+      <fontitalic>N</fontitalic>
+      <fontcolorred>14</fontcolorred>
+      <fontcolorgreen>58</fontcolorgreen>
+      <fontcolorblue>90</fontcolorblue>
+      <backgroundcolorred>201</backgroundcolorred>
+      <backgroundcolorgreen>232</backgroundcolorgreen>
+      <backgroundcolorblue>251</backgroundcolorblue>
+      <bordercolorred>14</bordercolorred>
+      <bordercolorgreen>58</bordercolorgreen>
+      <bordercolorblue>90</bordercolorblue>
+    </notepad>
+  </notepads>
+
+  <order>
+    <hop>
+      <from>Read Categories</from>
+      <to>Lookup Categories</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Read Watermarks</from>
+      <to>Lookup Categories</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Lookup Categories</from>
+      <to>Keep Categories</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Keep Categories</from>
+      <to>Prep Categories</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Prep Categories</from>
+      <to>Write Categories</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Read Products</from>
+      <to>Lookup Products</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Read Watermarks</from>
+      <to>Lookup Products</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Lookup Products</from>
+      <to>Keep Products</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Keep Products</from>
+      <to>Prep Products</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Prep Products</from>
+      <to>Write Products</to>
+      <enabled>Y</enabled>
+    </hop>
+  </order>
+  <transform>
+    <name>Read Watermarks</name>
+    <type>TableInput</type>
+    <description/>
+    <distribute>N</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name/>
+    </partitioning>
+    <connection>dw_db</connection>
+    <sql>SELECT source_name, last_watermark_ts FROM meta.etl_watermark</sql>
+    <limit>0</limit>
+    <lookup/>
+    <execute_each_row>N</execute_each_row>
+    <variables_active>Y</variables_active>
+    <attributes/>
+    <GUI>
+      <xloc>64</xloc>
+      <yloc>160</yloc>
+    </GUI>
+  </transform>
+  <transform>
+    <name>Read Categories</name>
+    <type>TableInput</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name/>
+    </partitioning>
+    <connection>oltp_db</connection>
+    <sql>SELECT category_id, category_code, category_name, parent_category_id, updated_at, '${BATCH_NAME}' AS _batch_name, 'categories' AS source_name FROM public.categories</sql>
+    <limit>0</limit>
+    <lookup/>
+    <execute_each_row>N</execute_each_row>
+    <variables_active>Y</variables_active>
+    <attributes/>
+    <GUI>
+      <xloc>64</xloc>
+      <yloc>256</yloc>
+    </GUI>
+  </transform>
+  <transform>
+    <name>Lookup Categories</name>
+    <type>StreamLookup</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name/>
+    </partitioning>
+    <from>Read Watermarks</from>
+    <input_sorted>N</input_sorted>
+    <preserve_memory>N</preserve_memory>
+    <sorted_list>N</sorted_list>
+    <integer_pair>N</integer_pair>
+    <lookup>
+      <key>
+        <name>source_name</name>
+        <field>source_name</field>
+      </key>
+      <value>
+        <name>last_watermark_ts</name>
+        <rename>last_watermark_ts</rename>
+        <default/>
+        <type>Timestamp</type>
+      </value>
+    </lookup>
+    <attributes/>
+    <GUI>
+      <xloc>288</xloc>
+      <yloc>256</yloc>
+    </GUI>
+  </transform>
+  <transform>
+    <name>Keep Categories</name>
+    <type>FilterRows</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name/>
+    </partitioning>
+    <send_true_to>Prep Categories</send_true_to>
+    <send_false_to></send_false_to>
+    <compare>
+      <condition>
+        <negated>N</negated>
+        <leftvalue>updated_at</leftvalue>
+        <function>&gt;</function>
+        <rightvalue>last_watermark_ts</rightvalue>
+      </condition>
+    </compare>
+    <attributes/>
+    <GUI>
+      <xloc>512</xloc>
+      <yloc>256</yloc>
+    </GUI>
+  </transform>
+  <transform>
+    <name>Prep Categories</name>
+    <type>SelectValues</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name/>
+    </partitioning>
+    <fields>
+      <field>
+        <name>category_id</name>
+        <rename>category_id</rename>
+      </field>
+      <field>
+        <name>category_code</name>
+        <rename>category_code</rename>
+      </field>
+      <field>
+        <name>category_name</name>
+        <rename>category_name</rename>
+      </field>
+      <field>
+        <name>parent_category_id</name>
+        <rename>parent_category_id</rename>
+      </field>
+      <field>
+        <name>updated_at</name>
+        <rename>updated_at</rename>
+      </field>
+      <field>
+        <name>_batch_name</name>
+        <rename>_batch_name</rename>
+      </field>
+      <select_unspecified>N</select_unspecified>
+    </fields>
+    <attributes/>
+    <GUI>
+      <xloc>736</xloc>
+      <yloc>256</yloc>
+    </GUI>
+  </transform>
+  <transform>
+    <name>Write Categories</name>
+    <type>TableOutput</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name/>
+    </partitioning>
+    <commit>1000</commit>
+    <connection>dw_db</connection>
+    <fields/>
+    <return_field/>
+    <ignore_errors>N</ignore_errors>
+    <only_when_have_rows>N</only_when_have_rows>
+    <partitioning_daily>N</partitioning_daily>
+    <partitioning_enabled>N</partitioning_enabled>
+    <partitioning_field/>
+    <partitioning_monthly>Y</partitioning_monthly>
+    <return_keys>N</return_keys>
+    <schema>stg</schema>
+    <specify_fields>N</specify_fields>
+    <table>categories</table>
+    <tablename_field/>
+    <tablename_in_field>N</tablename_in_field>
+    <tablename_in_table>Y</tablename_in_table>
+    <truncate>N</truncate>
+    <use_batch>Y</use_batch>
+    <attributes/>
+    <GUI>
+      <xloc>960</xloc>
+      <yloc>256</yloc>
+    </GUI>
+  </transform>
+  <transform>
+    <name>Read Products</name>
+    <type>TableInput</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name/>
+    </partitioning>
+    <connection>oltp_db</connection>
+    <sql>SELECT product_id, sku_code, product_name, brand, category_id, unit_cost, unit_price, price_tier, launch_date, is_active, updated_at, '${BATCH_NAME}' AS _batch_name, 'products' AS source_name FROM public.products</sql>
+    <limit>0</limit>
+    <lookup/>
+    <execute_each_row>N</execute_each_row>
+    <variables_active>Y</variables_active>
+    <attributes/>
+    <GUI>
+      <xloc>64</xloc>
+      <yloc>416</yloc>
+    </GUI>
+  </transform>
+  <transform>
+    <name>Lookup Products</name>
+    <type>StreamLookup</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name/>
+    </partitioning>
+    <from>Read Watermarks</from>
+    <input_sorted>N</input_sorted>
+    <preserve_memory>N</preserve_memory>
+    <sorted_list>N</sorted_list>
+    <integer_pair>N</integer_pair>
+    <lookup>
+      <key>
+        <name>source_name</name>
+        <field>source_name</field>
+      </key>
+      <value>
+        <name>last_watermark_ts</name>
+        <rename>last_watermark_ts</rename>
+        <default/>
+        <type>Timestamp</type>
+      </value>
+    </lookup>
+    <attributes/>
+    <GUI>
+      <xloc>288</xloc>
+      <yloc>416</yloc>
+    </GUI>
+  </transform>
+  <transform>
+    <name>Keep Products</name>
+    <type>FilterRows</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name/>
+    </partitioning>
+    <send_true_to>Prep Products</send_true_to>
+    <send_false_to></send_false_to>
+    <compare>
+      <condition>
+        <negated>N</negated>
+        <leftvalue>updated_at</leftvalue>
+        <function>&gt;</function>
+        <rightvalue>last_watermark_ts</rightvalue>
+      </condition>
+    </compare>
+    <attributes/>
+    <GUI>
+      <xloc>512</xloc>
+      <yloc>416</yloc>
+    </GUI>
+  </transform>
+  <transform>
+    <name>Prep Products</name>
+    <type>SelectValues</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name/>
+    </partitioning>
+    <fields>
+      <field>
+        <name>product_id</name>
+        <rename>product_id</rename>
+      </field>
+      <field>
+        <name>sku_code</name>
+        <rename>sku_code</rename>
+      </field>
+      <field>
+        <name>product_name</name>
+        <rename>product_name</rename>
+      </field>
+      <field>
+        <name>brand</name>
+        <rename>brand</rename>
+      </field>
+      <field>
+        <name>category_id</name>
+        <rename>category_id</rename>
+      </field>
+      <field>
+        <name>unit_cost</name>
+        <rename>unit_cost</rename>
+      </field>
+      <field>
+        <name>unit_price</name>
+        <rename>unit_price</rename>
+      </field>
+      <field>
+        <name>price_tier</name>
+        <rename>price_tier</rename>
+      </field>
+      <field>
+        <name>launch_date</name>
+        <rename>launch_date</rename>
+      </field>
+      <field>
+        <name>is_active</name>
+        <rename>is_active</rename>
+      </field>
+      <field>
+        <name>updated_at</name>
+        <rename>updated_at</rename>
+      </field>
+      <field>
+        <name>_batch_name</name>
+        <rename>_batch_name</rename>
+      </field>
+      <select_unspecified>N</select_unspecified>
+    </fields>
+    <attributes/>
+    <GUI>
+      <xloc>736</xloc>
+      <yloc>416</yloc>
+    </GUI>
+  </transform>
+  <transform>
+    <name>Write Products</name>
+    <type>TableOutput</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name/>
+    </partitioning>
+    <commit>1000</commit>
+    <connection>dw_db</connection>
+    <fields/>
+    <return_field/>
+    <ignore_errors>N</ignore_errors>
+    <only_when_have_rows>N</only_when_have_rows>
+    <partitioning_daily>N</partitioning_daily>
+    <partitioning_enabled>N</partitioning_enabled>
+    <partitioning_field/>
+    <partitioning_monthly>Y</partitioning_monthly>
+    <return_keys>N</return_keys>
+    <schema>stg</schema>
+    <specify_fields>N</specify_fields>
+    <table>products</table>
+    <tablename_field/>
+    <tablename_in_field>N</tablename_in_field>
+    <tablename_in_table>Y</tablename_in_table>
+    <truncate>N</truncate>
+    <use_batch>Y</use_batch>
+    <attributes/>
+    <GUI>
+      <xloc>960</xloc>
+      <yloc>416</yloc>
+    </GUI>
+  </transform>
+
+  <transform_error_handling>
+  </transform_error_handling>
+  <attributes/>
+</pipeline>
