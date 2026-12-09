@@ -1,0 +1,577 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<pipeline>
+  <info>
+    <name>pl_m01_source_profile</name>
+    <name_sync_with_filename>Y</name_sync_with_filename>
+    <description>Profile Day 1 products and POS line items into meta.source_profile_snapshot</description>
+    <extended_description>Reads two OLTP sources, aggregates row/null/metric profiles with native transforms, appends both streams, and truncates/loads the profiling snapshot table.</extended_description>
+    <pipeline_version/>
+    <pipeline_type>Normal</pipeline_type>
+    <parameters>
+    </parameters>
+    <capture_transform_performance>N</capture_transform_performance>
+    <transform_performance_capturing_delay>1000</transform_performance_capturing_delay>
+    <transform_performance_capturing_size_limit>100</transform_performance_capturing_size_limit>
+    <created_user>AI Agent</created_user>
+    <created_date>2026/12/09 00:00:00.000</created_date>
+    <modified_user>AI Agent</modified_user>
+    <modified_date>2026/12/09 00:00:00.000</modified_date>
+    <key_for_session_key/>
+    <is_key_private>N</is_key_private>
+  </info>
+  <notepads>
+    <notepad>
+      <note>#Story
+Profile Day 1 products and
+POS line items, then append
+the two aggregates into
+meta.source_profile_snapshot.</note>
+      <xloc>0</xloc>
+      <yloc>0</yloc>
+      <width>224</width>
+      <heigth>96</heigth>
+      <fontname>Noto Sans</fontname>
+      <fontsize>10</fontsize>
+      <fontbold>N</fontbold>
+      <fontitalic>N</fontitalic>
+      <fontcolorred>14</fontcolorred>
+      <fontcolorgreen>58</fontcolorgreen>
+      <fontcolorblue>90</fontcolorblue>
+      <backgroundcolorred>201</backgroundcolorred>
+      <backgroundcolorgreen>232</backgroundcolorgreen>
+      <backgroundcolorblue>251</backgroundcolorblue>
+      <bordercolorred>14</bordercolorred>
+      <bordercolorgreen>58</bordercolorgreen>
+      <bordercolorblue>90</bordercolorblue>
+    </notepad>
+    <notepad>
+      <note>#HowToTest
+1. Run checkpoint --prepare m01.
+2. Execute 01_create_profile_table.sql.
+3. Run this pipeline in Hop Web.
+4. Query meta.source_profile_snapshot.
+Idempotent: Table Output truncates.</note>
+      <xloc>256</xloc>
+      <yloc>0</yloc>
+      <width>352</width>
+      <heigth>96</heigth>
+      <fontname>Noto Sans</fontname>
+      <fontsize>10</fontsize>
+      <fontbold>N</fontbold>
+      <fontitalic>N</fontitalic>
+      <fontcolorred>14</fontcolorred>
+      <fontcolorgreen>58</fontcolorgreen>
+      <fontcolorblue>90</fontcolorblue>
+      <backgroundcolorred>138</backgroundcolorred>
+      <backgroundcolorgreen>226</backgroundcolorgreen>
+      <backgroundcolorblue>52</backgroundcolorblue>
+      <bordercolorred>14</bordercolorred>
+      <bordercolorgreen>58</bordercolorgreen>
+      <bordercolorblue>90</bordercolorblue>
+    </notepad>
+    <notepad>
+      <note>#Author: NovaRetail Course
+&amp; DeepSeek V4.1 Flash (AI Agent)
+#Date: 2026-12-09
+#Copyright: NovaRetail</note>
+      <xloc>640</xloc>
+      <yloc>0</yloc>
+      <width>448</width>
+      <heigth>96</heigth>
+      <fontname>Noto Sans</fontname>
+      <fontsize>10</fontsize>
+      <fontbold>N</fontbold>
+      <fontitalic>N</fontitalic>
+      <fontcolorred>14</fontcolorred>
+      <fontcolorgreen>58</fontcolorgreen>
+      <fontcolorblue>90</fontcolorblue>
+      <backgroundcolorred>201</backgroundcolorred>
+      <backgroundcolorgreen>232</backgroundcolorgreen>
+      <backgroundcolorblue>251</backgroundcolorblue>
+      <bordercolorred>14</bordercolorred>
+      <bordercolorgreen>58</bordercolorgreen>
+      <bordercolorblue>90</bordercolorblue>
+    </notepad>
+  </notepads>
+  <order>
+    <hop>
+      <from>Read Products</from>
+      <to>Tag Products</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Tag Products</from>
+      <to>Profile Products</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Profile Products</from>
+      <to>Calc Null Products</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Calc Null Products</from>
+      <to>Prep Products</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Prep Products</from>
+      <to>Append Profiles</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Read POS Items</from>
+      <to>Tag POS Items</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Tag POS Items</from>
+      <to>Profile POS Items</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Profile POS Items</from>
+      <to>Calc Null POS Items</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Calc Null POS Items</from>
+      <to>Prep POS Items</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Prep POS Items</from>
+      <to>Append Profiles</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Append Profiles</from>
+      <to>Write Profiles</to>
+      <enabled>Y</enabled>
+    </hop>
+  </order>
+  <transform>
+    <name>Read Products</name>
+    <type>TableInput</type>
+    <description>Read product natural key and price metric</description>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name/>
+    </partitioning>
+    <connection>oltp_db</connection>
+    <sql>SELECT sku_code, unit_price FROM public.products</sql>
+    <limit>0</limit>
+    <lookup/>
+    <execute_each_row>N</execute_each_row>
+    <variables_active>N</variables_active>
+    <attributes/>
+    <GUI>
+      <xloc>64</xloc>
+      <yloc>160</yloc>
+    </GUI>
+  </transform>
+  <transform>
+    <name>Tag Products</name>
+    <type>Constant</type>
+    <description>Tag the product stream</description>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name/>
+    </partitioning>
+    <fields>
+      <field>
+        <currency/>
+        <decimal/>
+        <format/>
+        <group/>
+        <length>80</length>
+        <name>source_name</name>
+        <nullif>products</nullif>
+        <precision>-1</precision>
+        <set_empty_string>N</set_empty_string>
+        <type>String</type>
+      </field>
+    </fields>
+    <attributes/>
+    <GUI>
+      <xloc>288</xloc>
+      <yloc>160</yloc>
+    </GUI>
+  </transform>
+  <transform>
+    <name>Profile Products</name>
+    <type>GroupBy</type>
+    <description>Aggregate product row, null, and price profile</description>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name/>
+    </partitioning>
+    <all_rows>N</all_rows>
+    <ignore_aggregate>N</ignore_aggregate>
+    <field_ignore/>
+    <directory>${java.io.tmpdir}</directory>
+    <prefix>grp</prefix>
+    <add_linenr>N</add_linenr>
+    <linenr_fieldname/>
+    <give_back_row>N</give_back_row>
+    <group>
+      <field>
+        <name>source_name</name>
+      </field>
+    </group>
+    <fields>
+      <field>
+        <aggregate>row_count</aggregate>
+        <subject>sku_code</subject>
+        <type>COUNT_ALL</type>
+        <valuefield/>
+      </field>
+      <field>
+        <aggregate>non_null_sku</aggregate>
+        <subject>sku_code</subject>
+        <type>COUNT_ANY</type>
+        <valuefield/>
+      </field>
+      <field>
+        <aggregate>min_metric_val</aggregate>
+        <subject>unit_price</subject>
+        <type>MIN</type>
+        <valuefield/>
+      </field>
+      <field>
+        <aggregate>max_metric_val</aggregate>
+        <subject>unit_price</subject>
+        <type>MAX</type>
+        <valuefield/>
+      </field>
+    </fields>
+    <attributes/>
+    <GUI>
+      <xloc>512</xloc>
+      <yloc>160</yloc>
+    </GUI>
+  </transform>
+  <transform>
+    <name>Calc Null Products</name>
+    <type>Calculator</type>
+    <description>null_key_count = row_count - non_null_sku</description>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name/>
+    </partitioning>
+    <failIfNoFile>Y</failIfNoFile>
+    <calculation>
+      <calc_type>SUBTRACT</calc_type>
+      <conversion_mask/>
+      <currency_symbol/>
+      <decimal_symbol/>
+      <field_a>row_count</field_a>
+      <field_b>non_null_sku</field_b>
+      <field_c/>
+      <field_name>null_key_count</field_name>
+      <grouping_symbol/>
+      <remove>N</remove>
+      <value_length>-1</value_length>
+      <value_precision>-1</value_precision>
+      <value_type>Integer</value_type>
+    </calculation>
+    <attributes/>
+    <GUI>
+      <xloc>736</xloc>
+      <yloc>160</yloc>
+    </GUI>
+  </transform>
+  <transform>
+    <name>Prep Products</name>
+    <type>SelectValues</type>
+    <description>Select the final profile columns</description>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name/>
+    </partitioning>
+    <fields>
+      <field>
+        <name>source_name</name>
+        <rename>source_name</rename>
+      </field>
+      <field>
+        <name>row_count</name>
+        <rename>row_count</rename>
+      </field>
+      <field>
+        <name>null_key_count</name>
+        <rename>null_key_count</rename>
+      </field>
+      <field>
+        <name>min_metric_val</name>
+        <rename>min_metric_val</rename>
+      </field>
+      <field>
+        <name>max_metric_val</name>
+        <rename>max_metric_val</rename>
+      </field>
+      <select_unspecified>N</select_unspecified>
+    </fields>
+    <attributes/>
+    <GUI>
+      <xloc>960</xloc>
+      <yloc>160</yloc>
+    </GUI>
+  </transform>
+  <transform>
+    <name>Read POS Items</name>
+    <type>TableInput</type>
+    <description>Read POS line item natural key and price metric</description>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name/>
+    </partitioning>
+    <connection>oltp_db</connection>
+    <sql>SELECT sku_code, unit_price FROM public.pos_transaction_items</sql>
+    <limit>0</limit>
+    <lookup/>
+    <execute_each_row>N</execute_each_row>
+    <variables_active>N</variables_active>
+    <attributes/>
+    <GUI>
+      <xloc>64</xloc>
+      <yloc>320</yloc>
+    </GUI>
+  </transform>
+  <transform>
+    <name>Tag POS Items</name>
+    <type>Constant</type>
+    <description>Tag the POS line item stream</description>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name/>
+    </partitioning>
+    <fields>
+      <field>
+        <currency/>
+        <decimal/>
+        <format/>
+        <group/>
+        <length>80</length>
+        <name>source_name</name>
+        <nullif>pos_transaction_items</nullif>
+        <precision>-1</precision>
+        <set_empty_string>N</set_empty_string>
+        <type>String</type>
+      </field>
+    </fields>
+    <attributes/>
+    <GUI>
+      <xloc>288</xloc>
+      <yloc>320</yloc>
+    </GUI>
+  </transform>
+  <transform>
+    <name>Profile POS Items</name>
+    <type>GroupBy</type>
+    <description>Aggregate POS item row, null, and price profile</description>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name/>
+    </partitioning>
+    <all_rows>N</all_rows>
+    <ignore_aggregate>N</ignore_aggregate>
+    <field_ignore/>
+    <directory>${java.io.tmpdir}</directory>
+    <prefix>grp</prefix>
+    <add_linenr>N</add_linenr>
+    <linenr_fieldname/>
+    <give_back_row>N</give_back_row>
+    <group>
+      <field>
+        <name>source_name</name>
+      </field>
+    </group>
+    <fields>
+      <field>
+        <aggregate>row_count</aggregate>
+        <subject>sku_code</subject>
+        <type>COUNT_ALL</type>
+        <valuefield/>
+      </field>
+      <field>
+        <aggregate>non_null_sku</aggregate>
+        <subject>sku_code</subject>
+        <type>COUNT_ANY</type>
+        <valuefield/>
+      </field>
+      <field>
+        <aggregate>min_metric_val</aggregate>
+        <subject>unit_price</subject>
+        <type>MIN</type>
+        <valuefield/>
+      </field>
+      <field>
+        <aggregate>max_metric_val</aggregate>
+        <subject>unit_price</subject>
+        <type>MAX</type>
+        <valuefield/>
+      </field>
+    </fields>
+    <attributes/>
+    <GUI>
+      <xloc>512</xloc>
+      <yloc>320</yloc>
+    </GUI>
+  </transform>
+  <transform>
+    <name>Calc Null POS Items</name>
+    <type>Calculator</type>
+    <description>null_key_count = row_count - non_null_sku</description>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name/>
+    </partitioning>
+    <failIfNoFile>Y</failIfNoFile>
+    <calculation>
+      <calc_type>SUBTRACT</calc_type>
+      <conversion_mask/>
+      <currency_symbol/>
+      <decimal_symbol/>
+      <field_a>row_count</field_a>
+      <field_b>non_null_sku</field_b>
+      <field_c/>
+      <field_name>null_key_count</field_name>
+      <grouping_symbol/>
+      <remove>N</remove>
+      <value_length>-1</value_length>
+      <value_precision>-1</value_precision>
+      <value_type>Integer</value_type>
+    </calculation>
+    <attributes/>
+    <GUI>
+      <xloc>736</xloc>
+      <yloc>320</yloc>
+    </GUI>
+  </transform>
+  <transform>
+    <name>Prep POS Items</name>
+    <type>SelectValues</type>
+    <description>Select the final profile columns</description>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name/>
+    </partitioning>
+    <fields>
+      <field>
+        <name>source_name</name>
+        <rename>source_name</rename>
+      </field>
+      <field>
+        <name>row_count</name>
+        <rename>row_count</rename>
+      </field>
+      <field>
+        <name>null_key_count</name>
+        <rename>null_key_count</rename>
+      </field>
+      <field>
+        <name>min_metric_val</name>
+        <rename>min_metric_val</rename>
+      </field>
+      <field>
+        <name>max_metric_val</name>
+        <rename>max_metric_val</rename>
+      </field>
+      <select_unspecified>N</select_unspecified>
+    </fields>
+    <attributes/>
+    <GUI>
+      <xloc>960</xloc>
+      <yloc>320</yloc>
+    </GUI>
+  </transform>
+  <transform>
+    <name>Append Profiles</name>
+    <type>Append</type>
+    <description>Append product and POS item profile rows</description>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name/>
+    </partitioning>
+    <head_name>Prep Products</head_name>
+    <tail_name>Prep POS Items</tail_name>
+    <attributes/>
+    <GUI>
+      <xloc>1184</xloc>
+      <yloc>256</yloc>
+    </GUI>
+  </transform>
+  <transform>
+    <name>Write Profiles</name>
+    <type>TableOutput</type>
+    <description>Truncate and load meta.source_profile_snapshot</description>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name/>
+    </partitioning>
+    <commit>1000</commit>
+    <connection>dw_db</connection>
+    <fields/>
+    <return_field/>
+    <ignore_errors>N</ignore_errors>
+    <only_when_have_rows>N</only_when_have_rows>
+    <partitioning_daily>N</partitioning_daily>
+    <partitioning_enabled>N</partitioning_enabled>
+    <partitioning_field/>
+    <partitioning_monthly>Y</partitioning_monthly>
+    <return_keys>N</return_keys>
+    <schema>meta</schema>
+    <specify_fields>N</specify_fields>
+    <table>source_profile_snapshot</table>
+    <tablename_field/>
+    <tablename_in_field>N</tablename_in_field>
+    <tablename_in_table>Y</tablename_in_table>
+    <truncate>Y</truncate>
+    <use_batch>Y</use_batch>
+    <attributes/>
+    <GUI>
+      <xloc>1408</xloc>
+      <yloc>256</yloc>
+    </GUI>
+  </transform>
+  <transform_error_handling>
+  </transform_error_handling>
+  <attributes/>
+</pipeline>

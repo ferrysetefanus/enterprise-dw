@@ -1,5 +1,4 @@
 {
-  "description": "NovaRetail local Docker development environment",
   "variables": [
     {
       "name": "LANDING_DIR",

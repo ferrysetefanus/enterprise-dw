@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Deterministic checkpoint manager for the NovaRetail course.
 
-For Phase 00 only `--prepare m01` is defined: it returns the whole platform to
-the clean Day 1 baseline (five empty DW schemas + OLTP Day 1 + landing/day1).
-Later phases extend PREPARE_STEPS with their replay SQL/Hop artefacts.
+`--prepare m01` returns the platform to the clean Day 1 baseline (five empty
+DW schemas + OLTP Day 1 + landing/day1). `--prepare m02` additionally replays
+Modul 01: creates `meta.source_profile_snapshot` and runs the profiling
+pipeline. Later phases extend PREPARE_TARGETS with their replay artefacts.
 """
 from __future__ import annotations
 
@@ -24,13 +25,18 @@ from verifier_lib import (  # noqa: E402
     fetch_all_dw,
     fetch_one_dw,
     fetch_one_oltp,
+    run_hop_file,
     run_sql_dw,
     run_sql_oltp,
     service_states,
 )
 
 LANDING_ROOT = ROOT / "data" / "landing"
-PREPARE_TARGETS = ["m01"]
+M01_PROFILE_SQL = (
+    ROOT / "modules" / "m01_architecture_profiling" / "sql" / "01_create_profile_table.sql"
+)
+M01_PIPELINE = "solution/m01/pl_m01_source_profile.hpl"
+PREPARE_TARGETS = ["m01", "m02"]
 
 
 def reset_dw_schemas() -> None:
@@ -130,6 +136,42 @@ def verify_day1(runner: CheckRunner) -> None:
     runner.check_equal("landing day1 FX rows", json_rows(day1 / "fx_rates_day1.json"), 270)
 
 
+def apply_m01(runner: CheckRunner) -> None:
+    """Replay Modul 01: create the profile table and run the profiling pipeline."""
+    try:
+        sql = M01_PROFILE_SQL.read_text(encoding="utf-8")
+        run_sql_dw(sql)
+        runner.check("M01 profile table created", True)
+    except Exception as exc:
+        runner.check("M01 profile table created", False, str(exc))
+        return
+
+    result = run_hop_file(M01_PIPELINE, timeout=900)
+    tail = ""
+    combined = (result.stderr or result.stdout or "").strip()
+    if combined:
+        tail = combined.splitlines()[-1]
+    runner.check("M01 profiling pipeline exit code 0", result.returncode == 0, tail)
+    if result.returncode != 0:
+        print(result.stdout)
+        print(result.stderr)
+        return
+
+    rows = fetch_all_dw(
+        "SELECT source_name, row_count FROM meta.source_profile_snapshot "
+        "ORDER BY source_name"
+    )
+    sources = {row[0] for row in rows}
+    runner.check_equal(
+        "M01 profile snapshot has 2 source rows", len(rows), 2
+    )
+    runner.check_equal(
+        "M01 profile snapshot sources",
+        sources,
+        {"products", "pos_transaction_items"},
+    )
+
+
 def prepare(target: str) -> int:
     runner = CheckRunner(f"Checkpoint --prepare {target}")
 
@@ -169,6 +211,8 @@ def prepare(target: str) -> int:
         return runner.finish()
 
     verify_day1(runner)
+    if target == "m02":
+        apply_m01(runner)
     return runner.finish()
 
 
@@ -177,7 +221,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--prepare",
         required=True,
-        help="Target module checkpoint, e.g. m01",
+        help="Target module checkpoint, e.g. m01 or m02",
     )
     args = parser.parse_args(argv)
 

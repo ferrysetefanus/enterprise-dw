@@ -95,7 +95,6 @@ services:
         condition: service_healthy
       pg-dw:
         condition: service_healthy
-    network_mode: default
 
   superset:
     build:
