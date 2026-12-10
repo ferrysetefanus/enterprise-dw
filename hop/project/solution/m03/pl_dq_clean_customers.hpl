@@ -1,0 +1,599 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<pipeline>
+  <info>
+    <name>pl_dq_clean_customers</name>
+    <name_sync_with_filename>Y</name_sync_with_filename>
+    <description>pl_dq_clean_customers</description>
+    <extended_description/>
+    <pipeline_version/>
+    <pipeline_type>Normal</pipeline_type>
+    <parameters>
+      <parameter>
+        <name>BATCH_NAME</name>
+        <default_value>day1</default_value>
+        <description>Synthetic batch name (day1, day2, day3, ...)</description>
+      </parameter>
+    </parameters>
+    <capture_transform_performance>N</capture_transform_performance>
+    <transform_performance_capturing_delay>1000</transform_performance_capturing_delay>
+    <transform_performance_capturing_size_limit>100</transform_performance_capturing_size_limit>
+    <created_user>AI Agent</created_user>
+    <created_date>2026/12/10 00:00:00.000</created_date>
+    <modified_user>AI Agent</modified_user>
+    <modified_date>2026/12/10 00:00:00.000</modified_date>
+    <key_for_session_key/>
+    <is_key_private>N</is_key_private>
+  </info>
+  <notepads>
+    <notepad>
+      <note>#Story
+Deduplicate CRM customers per customer_code
+keeping the newest updated_at as the
+golden record. Superseded rows go to
+dq.quarantine_customers; golden rows
+with invalid email stay WARNING rows
+in ods.crm_customers (normalized later).</note>
+      <xloc>0</xloc>
+      <yloc>0</yloc>
+      <width>224</width>
+      <heigth>96</heigth>
+      <fontname>Noto Sans</fontname>
+      <fontsize>10</fontsize>
+      <fontbold>N</fontbold>
+      <fontitalic>N</fontitalic>
+      <fontcolorred>14</fontcolorred>
+      <fontcolorgreen>58</fontcolorgreen>
+      <fontcolorblue>90</fontcolorblue>
+      <backgroundcolorred>201</backgroundcolorred>
+      <backgroundcolorgreen>232</backgroundcolorgreen>
+      <backgroundcolorblue>251</backgroundcolorblue>
+      <bordercolorred>14</bordercolorred>
+      <bordercolorgreen>58</bordercolorgreen>
+      <bordercolorblue>90</bordercolorblue>
+    </notepad>
+    <notepad>
+      <note>#HowToTest
+Run after pl_meta_start_audit with
+BATCH_NAME=day1 (clean) or day3
+(10 duplicates superseded).</note>
+      <xloc>256</xloc>
+      <yloc>0</yloc>
+      <width>352</width>
+      <heigth>96</heigth>
+      <fontname>Noto Sans</fontname>
+      <fontsize>10</fontsize>
+      <fontbold>N</fontbold>
+      <fontitalic>N</fontitalic>
+      <fontcolorred>138</fontcolorred>
+      <fontcolorgreen>226</fontcolorgreen>
+      <fontcolorblue>52</fontcolorblue>
+      <backgroundcolorred>138</backgroundcolorred>
+      <backgroundcolorgreen>226</backgroundcolorgreen>
+      <backgroundcolorblue>52</backgroundcolorblue>
+      <bordercolorred>138</bordercolorred>
+      <bordercolorgreen>226</bordercolorgreen>
+      <bordercolorblue>52</bordercolorblue>
+    </notepad>
+    <notepad>
+      <note>#Author: NovaRetail Course (AI Agent)
+#Date: 2026-12-10
+#Copyright: NovaRetail</note>
+      <xloc>640</xloc>
+      <yloc>0</yloc>
+      <width>448</width>
+      <heigth>96</heigth>
+      <fontname>Noto Sans</fontname>
+      <fontsize>10</fontsize>
+      <fontbold>N</fontbold>
+      <fontitalic>N</fontitalic>
+      <fontcolorred>14</fontcolorred>
+      <fontcolorgreen>58</fontcolorgreen>
+      <fontcolorblue>90</fontcolorblue>
+      <backgroundcolorred>201</backgroundcolorred>
+      <backgroundcolorgreen>232</backgroundcolorgreen>
+      <backgroundcolorblue>251</backgroundcolorblue>
+      <bordercolorred>14</bordercolorred>
+      <bordercolorgreen>58</bordercolorgreen>
+      <bordercolorblue>90</bordercolorblue>
+    </notepad>
+  </notepads>
+
+  <order>
+    <hop>
+      <from>Read CRM</from>
+      <to>Keep Golden</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Keep Golden</from>
+      <to>Email Valid</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Keep Golden</from>
+      <to>Prep Dup</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Prep Dup</from>
+      <to>Write Dup</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Email Valid</from>
+      <to>Prep Golden</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Prep Golden</from>
+      <to>Write Golden</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Email Valid</from>
+      <to>Prep Warn</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Prep Warn</from>
+      <to>Write Warn</to>
+      <enabled>Y</enabled>
+    </hop>
+  </order>
+  <transform>
+    <name>Read CRM</name>
+    <type>TableInput</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name/>
+    </partitioning>
+    <connection>dw_db</connection>
+    <sql>SELECT c.customer_code,
+       TRIM(c.full_name) AS full_name,
+       TRIM(c.email) AS email,
+       c.city,
+       c.region,
+       c.birth_year,
+       c.age_band,
+       c.income_tier,
+       c.loyalty_tier,
+       c.rfm_segment,
+       c.segment_groups,
+       c.registration_date,
+       c.updated_at,
+       ROW_NUMBER() OVER (PARTITION BY c.customer_code ORDER BY c.updated_at DESC) AS rn,
+       (SELECT MAX(audit_sk) FROM dw.dim_audit WHERE batch_name = '${BATCH_NAME}') AS audit_sk,
+       c._batch_name,
+       1 AS one_const,
+       '%@%.%' AS email_pattern
+FROM stg.crm_customers c
+WHERE c._batch_name = '${BATCH_NAME}'</sql>
+    <limit>0</limit>
+    <lookup/>
+    <execute_each_row>N</execute_each_row>
+    <variables_active>Y</variables_active>
+    <attributes/>
+    <GUI>
+      <xloc>64</xloc>
+      <yloc>160</yloc>
+    </GUI>
+  </transform>
+
+  <transform>
+    <name>Keep Golden</name>
+    <type>FilterRows</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name/>
+    </partitioning>
+    <send_true_to>Email Valid</send_true_to>
+    <send_false_to>Prep Dup</send_false_to>
+    <compare>
+      <condition>
+        <negated>N</negated>
+        <leftvalue>rn</leftvalue>
+        <function>=</function>
+        <rightvalue>one_const</rightvalue>
+      </condition>
+    </compare>
+    <attributes/>
+    <GUI>
+      <xloc>288</xloc>
+      <yloc>160</yloc>
+    </GUI>
+  </transform>
+
+  <transform>
+    <name>Email Valid</name>
+    <type>FilterRows</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name/>
+    </partitioning>
+    <send_true_to>Prep Golden</send_true_to>
+    <send_false_to>Prep Warn</send_false_to>
+    <compare>
+      <condition>
+        <negated>N</negated>
+        <leftvalue>email</leftvalue>
+        <function>LIKE</function>
+        <rightvalue>email_pattern</rightvalue>
+      </condition>
+    </compare>
+    <attributes/>
+    <GUI>
+      <xloc>512</xloc>
+      <yloc>160</yloc>
+    </GUI>
+  </transform>
+
+  <transform>
+    <name>Prep Golden</name>
+    <type>SelectValues</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name/>
+    </partitioning>
+    <fields>
+      <field>
+        <name>customer_code</name>
+        <rename>customer_code</rename>
+      </field>
+      <field>
+        <name>full_name</name>
+        <rename>full_name</rename>
+      </field>
+      <field>
+        <name>email</name>
+        <rename>email</rename>
+      </field>
+      <field>
+        <name>city</name>
+        <rename>city</rename>
+      </field>
+      <field>
+        <name>region</name>
+        <rename>region</rename>
+      </field>
+      <field>
+        <name>birth_year</name>
+        <rename>birth_year</rename>
+      </field>
+      <field>
+        <name>age_band</name>
+        <rename>age_band</rename>
+      </field>
+      <field>
+        <name>income_tier</name>
+        <rename>income_tier</rename>
+      </field>
+      <field>
+        <name>loyalty_tier</name>
+        <rename>loyalty_tier</rename>
+      </field>
+      <field>
+        <name>rfm_segment</name>
+        <rename>rfm_segment</rename>
+      </field>
+      <field>
+        <name>segment_groups</name>
+        <rename>segment_groups</rename>
+      </field>
+      <field>
+        <name>registration_date</name>
+        <rename>registration_date</rename>
+      </field>
+      <field>
+        <name>updated_at</name>
+        <rename>updated_at</rename>
+      </field>
+      <field>
+        <name>audit_sk</name>
+        <rename>audit_sk</rename>
+      </field>
+      <field>
+        <name>_batch_name</name>
+        <rename>_batch_name</rename>
+      </field>
+      <select_unspecified>N</select_unspecified>
+    </fields>
+    <attributes/>
+    <GUI>
+      <xloc>736</xloc>
+      <yloc>160</yloc>
+    </GUI>
+  </transform>
+
+  <transform>
+    <name>Write Golden</name>
+    <type>TableOutput</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name/>
+    </partitioning>
+    <commit>1000</commit>
+    <connection>dw_db</connection>
+    <fields/>
+    <return_field/>
+    <ignore_errors>N</ignore_errors>
+    <only_when_have_rows>N</only_when_have_rows>
+    <partitioning_daily>N</partitioning_daily>
+    <partitioning_enabled>N</partitioning_enabled>
+    <partitioning_field/>
+    <partitioning_monthly>Y</partitioning_monthly>
+    <return_keys>N</return_keys>
+    <schema>ods</schema>
+    <specify_fields>N</specify_fields>
+    <table>crm_customers</table>
+    <tablename_field/>
+    <tablename_in_field>N</tablename_in_field>
+    <tablename_in_table>Y</tablename_in_table>
+    <truncate>N</truncate>
+    <use_batch>Y</use_batch>
+    <attributes/>
+    <GUI>
+      <xloc>960</xloc>
+      <yloc>160</yloc>
+    </GUI>
+  </transform>
+
+  <transform>
+    <name>Prep Warn</name>
+    <type>SelectValues</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name/>
+    </partitioning>
+    <fields>
+      <field>
+        <name>customer_code</name>
+        <rename>customer_code</rename>
+      </field>
+      <field>
+        <name>full_name</name>
+        <rename>full_name</rename>
+      </field>
+      <field>
+        <name>email</name>
+        <rename>email</rename>
+      </field>
+      <field>
+        <name>city</name>
+        <rename>city</rename>
+      </field>
+      <field>
+        <name>region</name>
+        <rename>region</rename>
+      </field>
+      <field>
+        <name>birth_year</name>
+        <rename>birth_year</rename>
+      </field>
+      <field>
+        <name>age_band</name>
+        <rename>age_band</rename>
+      </field>
+      <field>
+        <name>income_tier</name>
+        <rename>income_tier</rename>
+      </field>
+      <field>
+        <name>loyalty_tier</name>
+        <rename>loyalty_tier</rename>
+      </field>
+      <field>
+        <name>rfm_segment</name>
+        <rename>rfm_segment</rename>
+      </field>
+      <field>
+        <name>segment_groups</name>
+        <rename>segment_groups</rename>
+      </field>
+      <field>
+        <name>registration_date</name>
+        <rename>registration_date</rename>
+      </field>
+      <field>
+        <name>updated_at</name>
+        <rename>updated_at</rename>
+      </field>
+      <field>
+        <name>audit_sk</name>
+        <rename>audit_sk</rename>
+      </field>
+      <field>
+        <name>_batch_name</name>
+        <rename>_batch_name</rename>
+      </field>
+      <select_unspecified>N</select_unspecified>
+    </fields>
+    <attributes/>
+    <GUI>
+      <xloc>736</xloc>
+      <yloc>320</yloc>
+    </GUI>
+  </transform>
+
+  <transform>
+    <name>Write Warn</name>
+    <type>TableOutput</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name/>
+    </partitioning>
+    <commit>1000</commit>
+    <connection>dw_db</connection>
+    <fields/>
+    <return_field/>
+    <ignore_errors>N</ignore_errors>
+    <only_when_have_rows>N</only_when_have_rows>
+    <partitioning_daily>N</partitioning_daily>
+    <partitioning_enabled>N</partitioning_enabled>
+    <partitioning_field/>
+    <partitioning_monthly>Y</partitioning_monthly>
+    <return_keys>N</return_keys>
+    <schema>ods</schema>
+    <specify_fields>N</specify_fields>
+    <table>crm_customers</table>
+    <tablename_field/>
+    <tablename_in_field>N</tablename_in_field>
+    <tablename_in_table>Y</tablename_in_table>
+    <truncate>N</truncate>
+    <use_batch>Y</use_batch>
+    <attributes/>
+    <GUI>
+      <xloc>960</xloc>
+      <yloc>320</yloc>
+    </GUI>
+  </transform>
+
+  <transform>
+    <name>Prep Dup</name>
+    <type>SelectValues</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name/>
+    </partitioning>
+    <fields>
+      <field>
+        <name>customer_code</name>
+        <rename>customer_code</rename>
+      </field>
+      <field>
+        <name>full_name</name>
+        <rename>full_name</rename>
+      </field>
+      <field>
+        <name>email</name>
+        <rename>email</rename>
+      </field>
+      <field>
+        <name>city</name>
+        <rename>city</rename>
+      </field>
+      <field>
+        <name>region</name>
+        <rename>region</rename>
+      </field>
+      <field>
+        <name>birth_year</name>
+        <rename>birth_year</rename>
+      </field>
+      <field>
+        <name>age_band</name>
+        <rename>age_band</rename>
+      </field>
+      <field>
+        <name>income_tier</name>
+        <rename>income_tier</rename>
+      </field>
+      <field>
+        <name>loyalty_tier</name>
+        <rename>loyalty_tier</rename>
+      </field>
+      <field>
+        <name>rfm_segment</name>
+        <rename>rfm_segment</rename>
+      </field>
+      <field>
+        <name>segment_groups</name>
+        <rename>segment_groups</rename>
+      </field>
+      <field>
+        <name>registration_date</name>
+        <rename>registration_date</rename>
+      </field>
+      <field>
+        <name>updated_at</name>
+        <rename>updated_at</rename>
+      </field>
+      <field>
+        <name>audit_sk</name>
+        <rename>audit_sk</rename>
+      </field>
+      <field>
+        <name>_batch_name</name>
+        <rename>_batch_name</rename>
+      </field>
+      <select_unspecified>N</select_unspecified>
+    </fields>
+    <attributes/>
+    <GUI>
+      <xloc>512</xloc>
+      <yloc>320</yloc>
+    </GUI>
+  </transform>
+
+  <transform>
+    <name>Write Dup</name>
+    <type>TableOutput</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name/>
+    </partitioning>
+    <commit>1000</commit>
+    <connection>dw_db</connection>
+    <fields/>
+    <return_field/>
+    <ignore_errors>N</ignore_errors>
+    <only_when_have_rows>N</only_when_have_rows>
+    <partitioning_daily>N</partitioning_daily>
+    <partitioning_enabled>N</partitioning_enabled>
+    <partitioning_field/>
+    <partitioning_monthly>Y</partitioning_monthly>
+    <return_keys>N</return_keys>
+    <schema>dq</schema>
+    <specify_fields>N</specify_fields>
+    <table>quarantine_customers</table>
+    <tablename_field/>
+    <tablename_in_field>N</tablename_in_field>
+    <tablename_in_table>Y</tablename_in_table>
+    <truncate>N</truncate>
+    <use_batch>Y</use_batch>
+    <attributes/>
+    <GUI>
+      <xloc>736</xloc>
+      <yloc>320</yloc>
+    </GUI>
+  </transform>
+
+  <transform_error_handling>
+  </transform_error_handling>
+  <attributes/>
+</pipeline>

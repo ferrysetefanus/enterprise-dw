@@ -1,0 +1,187 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<pipeline>
+  <info>
+    <name>pl_meta_start_audit</name>
+    <name_sync_with_filename>Y</name_sync_with_filename>
+    <description>pl_meta_start_audit</description>
+    <extended_description/>
+    <pipeline_version/>
+    <pipeline_type>Normal</pipeline_type>
+    <parameters>
+      <parameter>
+        <name>BATCH_NAME</name>
+        <default_value>day1</default_value>
+        <description>Synthetic batch name (day1, day2, day3, ...)</description>
+      </parameter>
+    </parameters>
+    <capture_transform_performance>N</capture_transform_performance>
+    <transform_performance_capturing_delay>1000</transform_performance_capturing_delay>
+    <transform_performance_capturing_size_limit>100</transform_performance_capturing_size_limit>
+    <created_user>AI Agent</created_user>
+    <created_date>2026/12/10 00:00:00.000</created_date>
+    <modified_user>AI Agent</modified_user>
+    <modified_date>2026/12/10 00:00:00.000</modified_date>
+    <key_for_session_key/>
+    <is_key_private>N</is_key_private>
+  </info>
+  <notepads>
+    <notepad>
+      <note>#Story
+Remove any prior ODS/DQ rows for the active batch
+and open a new dw.dim_audit row
+(status RUNNING) for this DQ run.
+Downstream pipelines resolve the new
+CURRENT_AUDIT_SK via MAX(audit_sk)
+filtered by batch_name.</note>
+      <xloc>0</xloc>
+      <yloc>0</yloc>
+      <width>224</width>
+      <heigth>96</heigth>
+      <fontname>Noto Sans</fontname>
+      <fontsize>10</fontsize>
+      <fontbold>N</fontbold>
+      <fontitalic>N</fontitalic>
+      <fontcolorred>14</fontcolorred>
+      <fontcolorgreen>58</fontcolorgreen>
+      <fontcolorblue>90</fontcolorblue>
+      <backgroundcolorred>201</backgroundcolorred>
+      <backgroundcolorgreen>232</backgroundcolorgreen>
+      <backgroundcolorblue>251</backgroundcolorblue>
+      <bordercolorred>14</bordercolorred>
+      <bordercolorgreen>58</bordercolorgreen>
+      <bordercolorblue>90</bordercolorblue>
+    </notepad>
+    <notepad>
+      <note>#HowToTest
+Run first inside wf_dq_and_ods with
+BATCH_NAME=day1 or day3.
+Safe to run repeatedly: it deletes
+only rows of the same batch_name.</note>
+      <xloc>256</xloc>
+      <yloc>0</yloc>
+      <width>352</width>
+      <heigth>96</heigth>
+      <fontname>Noto Sans</fontname>
+      <fontsize>10</fontsize>
+      <fontbold>N</fontbold>
+      <fontitalic>N</fontitalic>
+      <fontcolorred>138</fontcolorred>
+      <fontcolorgreen>226</fontcolorgreen>
+      <fontcolorblue>52</fontcolorblue>
+      <backgroundcolorred>138</backgroundcolorred>
+      <backgroundcolorgreen>226</backgroundcolorgreen>
+      <backgroundcolorblue>52</backgroundcolorblue>
+      <bordercolorred>138</bordercolorred>
+      <bordercolorgreen>226</bordercolorgreen>
+      <bordercolorblue>52</bordercolorblue>
+    </notepad>
+    <notepad>
+      <note>#Author: NovaRetail Course (AI Agent)
+#Date: 2026-12-10
+#Copyright: NovaRetail</note>
+      <xloc>640</xloc>
+      <yloc>0</yloc>
+      <width>448</width>
+      <heigth>96</heigth>
+      <fontname>Noto Sans</fontname>
+      <fontsize>10</fontsize>
+      <fontbold>N</fontbold>
+      <fontitalic>N</fontitalic>
+      <fontcolorred>14</fontcolorred>
+      <fontcolorgreen>58</fontcolorgreen>
+      <fontcolorblue>90</fontcolorblue>
+      <backgroundcolorred>201</backgroundcolorred>
+      <backgroundcolorgreen>232</backgroundcolorgreen>
+      <backgroundcolorblue>251</backgroundcolorblue>
+      <bordercolorred>14</bordercolorred>
+      <bordercolorgreen>58</bordercolorgreen>
+      <bordercolorblue>90</bordercolorblue>
+    </notepad>
+  </notepads>
+
+  <order>
+    <hop>
+      <from>One Row</from>
+      <to>Clean Prior Batch</to>
+      <enabled>Y</enabled>
+    </hop>
+  </order>
+  <transform>
+    <name>One Row</name>
+    <type>RowGenerator</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name/>
+    </partitioning>
+    <fields>
+    </fields>
+    <limit>1</limit>
+    <never_ending>N</never_ending>
+    <interval_in_ms>5000</interval_in_ms>
+    <row_time_field>now</row_time_field>
+    <last_time_field>FiveSecondsAgo</last_time_field>
+    <attributes/>
+    <GUI>
+      <xloc>64</xloc>
+      <yloc>160</yloc>
+    </GUI>
+  </transform>
+
+  <transform>
+    <name>Clean Prior Batch</name>
+    <type>ExecSql</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name/>
+    </partitioning>
+    <connection>dw_db</connection>
+    <execute_each_row>N</execute_each_row>
+    <single_statement>N</single_statement>
+    <replace_variables>Y</replace_variables>
+    <quoteString>N</quoteString>
+    <sql>DELETE FROM dq.fact_dq_error_event WHERE audit_sk IN (SELECT audit_sk FROM dw.dim_audit WHERE batch_name = '${BATCH_NAME}');
+DELETE FROM dq.quarantine_pos_sales WHERE audit_sk IN (SELECT audit_sk FROM dw.dim_audit WHERE batch_name = '${BATCH_NAME}');
+DELETE FROM dq.quarantine_customers WHERE audit_sk IN (SELECT audit_sk FROM dw.dim_audit WHERE batch_name = '${BATCH_NAME}');
+DELETE FROM ods.categories WHERE audit_sk IN (SELECT audit_sk FROM dw.dim_audit WHERE batch_name = '${BATCH_NAME}');
+DELETE FROM ods.products WHERE audit_sk IN (SELECT audit_sk FROM dw.dim_audit WHERE batch_name = '${BATCH_NAME}');
+DELETE FROM ods.stores WHERE audit_sk IN (SELECT audit_sk FROM dw.dim_audit WHERE batch_name = '${BATCH_NAME}');
+DELETE FROM ods.employees WHERE audit_sk IN (SELECT audit_sk FROM dw.dim_audit WHERE batch_name = '${BATCH_NAME}');
+DELETE FROM ods.pos_sales_lines WHERE audit_sk IN (SELECT audit_sk FROM dw.dim_audit WHERE batch_name = '${BATCH_NAME}');
+DELETE FROM ods.crm_customers WHERE audit_sk IN (SELECT audit_sk FROM dw.dim_audit WHERE batch_name = '${BATCH_NAME}');
+DELETE FROM ods.promotions WHERE audit_sk IN (SELECT audit_sk FROM dw.dim_audit WHERE batch_name = '${BATCH_NAME}');
+DELETE FROM ods.vendors WHERE audit_sk IN (SELECT audit_sk FROM dw.dim_audit WHERE batch_name = '${BATCH_NAME}');
+DELETE FROM ods.fx_rates WHERE audit_sk IN (SELECT audit_sk FROM dw.dim_audit WHERE batch_name = '${BATCH_NAME}');
+DELETE FROM ods.ecom_orders WHERE audit_sk IN (SELECT audit_sk FROM dw.dim_audit WHERE batch_name = '${BATCH_NAME}');
+DELETE FROM ods.ecom_order_items WHERE audit_sk IN (SELECT audit_sk FROM dw.dim_audit WHERE batch_name = '${BATCH_NAME}');
+DELETE FROM ods.inventory_snapshots WHERE audit_sk IN (SELECT audit_sk FROM dw.dim_audit WHERE batch_name = '${BATCH_NAME}');
+DELETE FROM ods.purchase_orders WHERE audit_sk IN (SELECT audit_sk FROM dw.dim_audit WHERE batch_name = '${BATCH_NAME}');
+DELETE FROM ods.purchase_order_items WHERE audit_sk IN (SELECT audit_sk FROM dw.dim_audit WHERE batch_name = '${BATCH_NAME}');
+DELETE FROM dw.dim_audit WHERE batch_name = '${BATCH_NAME}' AND audit_sk &gt; 0;
+INSERT INTO dw.dim_audit (batch_name, pipeline_name, source_system, status, rows_extracted, rows_rejected, dq_pass_rate)
+VALUES ('${BATCH_NAME}', 'wf_dq_and_ods', 'stg', 'RUNNING', 0, 0, 0);</sql>
+    <set_params>N</set_params>
+    <insert_field/>
+    <update_field/>
+    <delete_field/>
+    <read_field/>
+    <arguments>
+    </arguments>
+    <attributes/>
+    <GUI>
+      <xloc>288</xloc>
+      <yloc>160</yloc>
+    </GUI>
+  </transform>
+
+  <transform_error_handling>
+  </transform_error_handling>
+  <attributes/>
+</pipeline>

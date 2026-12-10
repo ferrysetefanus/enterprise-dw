@@ -5,7 +5,9 @@
 DW schemas + OLTP Day 1 + landing/day1). `--prepare m02` additionally replays
 Modul 01: creates `meta.source_profile_snapshot` and runs the profiling
 pipeline. `--prepare m03` replays Modul 01 and Modul 02 (staging extraction for
-day1). Later phases extend PREPARE_TARGETS with their replay artefacts.
+day1). `--prepare m04` additionally replays Modul 03 (DQ screens, quarantine,
+audit dimension and ODS load for day1). Later phases extend PREPARE_TARGETS
+with their replay artefacts.
 """
 from __future__ import annotations
 
@@ -41,7 +43,11 @@ M02_STAGING_SQL = (
     ROOT / "modules" / "m02_staging_extraction" / "sql" / "01_create_staging_and_watermark.sql"
 )
 M02_WORKFLOW = "solution/m02/wf_extract_all.hwf"
-PREPARE_TARGETS = ["m01", "m02", "m03"]
+M03_DDL = (
+    ROOT / "modules" / "m03_dq_quarantine_audit" / "sql" / "01_create_dq_audit_ods.sql"
+)
+M03_WORKFLOW = "solution/m03/wf_dq_and_ods.hwf"
+PREPARE_TARGETS = ["m01", "m02", "m03", "m04"]
 
 
 def reset_dw_schemas() -> None:
@@ -236,6 +242,44 @@ def apply_m02(runner: CheckRunner) -> None:
     )
 
 
+def apply_m03(runner: CheckRunner) -> None:
+    """Replay Modul 03: create DQ/audit/ODS tables and cleanse day1."""
+    try:
+        sql = M03_DDL.read_text(encoding="utf-8")
+        run_sql_dw(sql)
+        runner.check("M03 DQ, audit and ODS tables created", True)
+    except Exception as exc:
+        runner.check("M03 DQ, audit and ODS tables created", False, str(exc))
+        return
+
+    result = run_hop_file(M03_WORKFLOW, params={"BATCH_NAME": "day1"}, timeout=900)
+    tail = ""
+    combined = (result.stderr or result.stdout or "").strip()
+    if combined:
+        tail = combined.splitlines()[-1]
+    runner.check("M03 wf_dq_and_ods day1 exit code 0", result.returncode == 0, tail)
+    if result.returncode != 0:
+        print(result.stdout)
+        print(result.stderr)
+        return
+
+    audit = fetch_one_dw(
+        "SELECT status, dq_pass_rate, rows_rejected FROM dw.dim_audit "
+        "WHERE batch_name = 'day1'"
+    )
+    runner.check_equal(
+        "M03 day1 audit status/pass-rate/rejected",
+        (audit[0], float(audit[1]), audit[2]) if audit else None,
+        ("SUCCESS", 100.0, 0),
+    )
+    pos = fetch_one_dw(
+        "SELECT COUNT(*) FROM ods.pos_sales_lines WHERE _batch_name = 'day1'"
+    )
+    runner.check_equal(
+        "M03 ODS day1 pos_sales_lines rows", int(pos[0]) if pos else 0, 21000
+    )
+
+
 def prepare(target: str) -> int:
     runner = CheckRunner(f"Checkpoint --prepare {target}")
 
@@ -275,10 +319,12 @@ def prepare(target: str) -> int:
         return runner.finish()
 
     verify_day1(runner)
-    if target in ("m02", "m03"):
+    if target in ("m02", "m03", "m04"):
         apply_m01(runner)
-    if target == "m03":
+    if target in ("m03", "m04"):
         apply_m02(runner)
+    if target == "m04":
+        apply_m03(runner)
     return runner.finish()
 
 
@@ -287,7 +333,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--prepare",
         required=True,
-        help="Target module checkpoint, e.g. m01, m02 or m03",
+        help="Target module checkpoint, e.g. m01, m02, m03 or m04",
     )
     args = parser.parse_args(argv)
 

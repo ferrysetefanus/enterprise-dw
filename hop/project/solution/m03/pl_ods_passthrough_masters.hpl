@@ -1,0 +1,299 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<pipeline>
+  <info>
+    <name>pl_ods_passthrough_masters</name>
+    <name_sync_with_filename>Y</name_sync_with_filename>
+    <description>pl_ods_passthrough_masters</description>
+    <extended_description/>
+    <pipeline_version/>
+    <pipeline_type>Normal</pipeline_type>
+    <parameters>
+      <parameter>
+        <name>BATCH_NAME</name>
+        <default_value>day1</default_value>
+        <description>Synthetic batch name (day1, day2, day3, ...)</description>
+      </parameter>
+    </parameters>
+    <capture_transform_performance>N</capture_transform_performance>
+    <transform_performance_capturing_delay>1000</transform_performance_capturing_delay>
+    <transform_performance_capturing_size_limit>100</transform_performance_capturing_size_limit>
+    <created_user>AI Agent</created_user>
+    <created_date>2026/12/10 00:00:00.000</created_date>
+    <modified_user>AI Agent</modified_user>
+    <modified_date>2026/12/10 00:00:00.000</modified_date>
+    <key_for_session_key/>
+    <is_key_private>N</is_key_private>
+  </info>
+  <notepads>
+    <notepad>
+      <note>#Story
+Set-based passthrough of the remaining
+master/transaction sources from stg to
+ods with audit_sk, then Finish Audit:
+stamp quarantine error_reason, write
+dq.fact_dq_error_event rows, normalize
+WARNING emails, and close dw.dim_audit.</note>
+      <xloc>0</xloc>
+      <yloc>0</yloc>
+      <width>224</width>
+      <heigth>96</heigth>
+      <fontname>Noto Sans</fontname>
+      <fontsize>10</fontsize>
+      <fontbold>N</fontbold>
+      <fontitalic>N</fontitalic>
+      <fontcolorred>14</fontcolorred>
+      <fontcolorgreen>58</fontcolorgreen>
+      <fontcolorblue>90</fontcolorblue>
+      <backgroundcolorred>201</backgroundcolorred>
+      <backgroundcolorgreen>232</backgroundcolorgreen>
+      <backgroundcolorblue>251</backgroundcolorblue>
+      <bordercolorred>14</bordercolorred>
+      <bordercolorgreen>58</bordercolorgreen>
+      <bordercolorblue>90</bordercolorblue>
+    </notepad>
+    <notepad>
+      <note>#HowToTest
+Run last inside wf_dq_and_ods with
+BATCH_NAME=day1 or day3.
+Finish Audit is the final transform
+of this pipeline.</note>
+      <xloc>256</xloc>
+      <yloc>0</yloc>
+      <width>352</width>
+      <heigth>96</heigth>
+      <fontname>Noto Sans</fontname>
+      <fontsize>10</fontsize>
+      <fontbold>N</fontbold>
+      <fontitalic>N</fontitalic>
+      <fontcolorred>138</fontcolorred>
+      <fontcolorgreen>226</fontcolorgreen>
+      <fontcolorblue>52</fontcolorblue>
+      <backgroundcolorred>138</backgroundcolorred>
+      <backgroundcolorgreen>226</backgroundcolorgreen>
+      <backgroundcolorblue>52</backgroundcolorblue>
+      <bordercolorred>138</bordercolorred>
+      <bordercolorgreen>226</bordercolorgreen>
+      <bordercolorblue>52</bordercolorblue>
+    </notepad>
+    <notepad>
+      <note>#Author: NovaRetail Course (AI Agent)
+#Date: 2026-12-10
+#Copyright: NovaRetail</note>
+      <xloc>640</xloc>
+      <yloc>0</yloc>
+      <width>448</width>
+      <heigth>96</heigth>
+      <fontname>Noto Sans</fontname>
+      <fontsize>10</fontsize>
+      <fontbold>N</fontbold>
+      <fontitalic>N</fontitalic>
+      <fontcolorred>14</fontcolorred>
+      <fontcolorgreen>58</fontcolorgreen>
+      <fontcolorblue>90</fontcolorblue>
+      <backgroundcolorred>201</backgroundcolorred>
+      <backgroundcolorgreen>232</backgroundcolorgreen>
+      <backgroundcolorblue>251</backgroundcolorblue>
+      <bordercolorred>14</bordercolorred>
+      <bordercolorgreen>58</bordercolorgreen>
+      <bordercolorblue>90</bordercolorblue>
+    </notepad>
+  </notepads>
+
+  <order>
+    <hop>
+      <from>One Row</from>
+      <to>Write ODS Masters</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Write ODS Masters</from>
+      <to>Finish Audit</to>
+      <enabled>Y</enabled>
+    </hop>
+  </order>
+  <transform>
+    <name>One Row</name>
+    <type>RowGenerator</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name/>
+    </partitioning>
+    <fields>
+    </fields>
+    <limit>1</limit>
+    <never_ending>N</never_ending>
+    <interval_in_ms>5000</interval_in_ms>
+    <row_time_field>now</row_time_field>
+    <last_time_field>FiveSecondsAgo</last_time_field>
+    <attributes/>
+    <GUI>
+      <xloc>64</xloc>
+      <yloc>160</yloc>
+    </GUI>
+  </transform>
+
+  <transform>
+    <name>Write ODS Masters</name>
+    <type>ExecSql</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name/>
+    </partitioning>
+    <connection>dw_db</connection>
+    <execute_each_row>N</execute_each_row>
+    <single_statement>N</single_statement>
+    <replace_variables>Y</replace_variables>
+    <quoteString>N</quoteString>
+    <sql>INSERT INTO ods.categories (category_id, category_code, category_name, parent_category_id, updated_at, audit_sk, _batch_name)
+SELECT category_id, category_code, category_name, parent_category_id, updated_at, (SELECT MAX(audit_sk) FROM dw.dim_audit WHERE batch_name = '${BATCH_NAME}'), _batch_name FROM stg.categories WHERE _batch_name = '${BATCH_NAME}';
+INSERT INTO ods.products (product_id, sku_code, product_name, brand, category_id, unit_cost, unit_price, price_tier, launch_date, is_active, updated_at, audit_sk, _batch_name)
+SELECT product_id, sku_code, product_name, brand, category_id, unit_cost, unit_price, price_tier, launch_date, is_active, updated_at, (SELECT MAX(audit_sk) FROM dw.dim_audit WHERE batch_name = '${BATCH_NAME}'), _batch_name FROM stg.products WHERE _batch_name = '${BATCH_NAME}';
+INSERT INTO ods.stores (store_id, store_code, store_name, store_type, city, region, manager_name, open_date, updated_at, audit_sk, _batch_name)
+SELECT store_id, store_code, store_name, store_type, city, region, manager_name, open_date, updated_at, (SELECT MAX(audit_sk) FROM dw.dim_audit WHERE batch_name = '${BATCH_NAME}'), _batch_name FROM stg.stores WHERE _batch_name = '${BATCH_NAME}';
+INSERT INTO ods.employees (employee_id, employee_code, full_name, role_title, store_id, hire_date, is_active, updated_at, audit_sk, _batch_name)
+SELECT employee_id, employee_code, full_name, role_title, store_id, hire_date, is_active, updated_at, (SELECT MAX(audit_sk) FROM dw.dim_audit WHERE batch_name = '${BATCH_NAME}'), _batch_name FROM stg.employees WHERE _batch_name = '${BATCH_NAME}';
+INSERT INTO ods.promotions (promotion_code, promotion_name, promo_type, discount_pct, start_date, end_date, eligible_skus, eligible_stores, updated_at, audit_sk, _batch_name)
+SELECT promotion_code, promotion_name, promo_type, discount_pct, start_date, end_date, eligible_skus, eligible_stores, updated_at, (SELECT MAX(audit_sk) FROM dw.dim_audit WHERE batch_name = '${BATCH_NAME}'), _batch_name FROM stg.promotions WHERE _batch_name = '${BATCH_NAME}';
+INSERT INTO ods.vendors (vendor_code, vendor_name, country, payment_terms_days, preferred_currency, rating_tier, updated_at, audit_sk, _batch_name)
+SELECT vendor_code, vendor_name, country, payment_terms_days, preferred_currency, rating_tier, updated_at, (SELECT MAX(audit_sk) FROM dw.dim_audit WHERE batch_name = '${BATCH_NAME}'), _batch_name FROM stg.vendor_catalog WHERE _batch_name = '${BATCH_NAME}';
+INSERT INTO ods.fx_rates (rate_date, from_currency, to_currency, exchange_rate, audit_sk, _batch_name)
+SELECT rate_date, from_currency, to_currency, exchange_rate, (SELECT MAX(audit_sk) FROM dw.dim_audit WHERE batch_name = '${BATCH_NAME}'), _batch_name FROM stg.fx_rates WHERE _batch_name = '${BATCH_NAME}';
+INSERT INTO ods.ecom_orders (order_id, order_number, customer_code, channel_code, promotion_code, order_ts, paid_ts, packed_ts, shipped_ts, delivered_ts, returned_ts, order_status, updated_at, audit_sk, _batch_name)
+SELECT order_id, order_number, customer_code, channel_code, promotion_code, order_ts, paid_ts, packed_ts, shipped_ts, delivered_ts, returned_ts, order_status, updated_at, (SELECT MAX(audit_sk) FROM dw.dim_audit WHERE batch_name = '${BATCH_NAME}'), _batch_name FROM stg.ecom_orders WHERE _batch_name = '${BATCH_NAME}';
+INSERT INTO ods.ecom_order_items (order_item_id, order_id, line_number, sku_code, quantity, unit_price, discount_amount, updated_at, audit_sk, _batch_name)
+SELECT order_item_id, order_id, line_number, sku_code, quantity, unit_price, discount_amount, updated_at, (SELECT MAX(audit_sk) FROM dw.dim_audit WHERE batch_name = '${BATCH_NAME}'), _batch_name FROM stg.ecom_order_items WHERE _batch_name = '${BATCH_NAME}';
+INSERT INTO ods.inventory_snapshots (snapshot_date, store_id, product_id, qty_on_hand, qty_reserved, unit_cost, reorder_point, updated_at, audit_sk, _batch_name)
+SELECT snapshot_date, store_id, product_id, qty_on_hand, qty_reserved, unit_cost, reorder_point, updated_at, (SELECT MAX(audit_sk) FROM dw.dim_audit WHERE batch_name = '${BATCH_NAME}'), _batch_name FROM stg.inventory_snapshots WHERE _batch_name = '${BATCH_NAME}';
+INSERT INTO ods.purchase_orders (po_id, po_number, vendor_code, warehouse_store_id, buyer_employee_id, po_date, expected_delivery_date, currency_code, header_freight_amount, po_status, updated_at, audit_sk, _batch_name)
+SELECT po_id, po_number, vendor_code, warehouse_store_id, buyer_employee_id, po_date, expected_delivery_date, currency_code, header_freight_amount, po_status, updated_at, (SELECT MAX(audit_sk) FROM dw.dim_audit WHERE batch_name = '${BATCH_NAME}'), _batch_name FROM stg.purchase_orders WHERE _batch_name = '${BATCH_NAME}';
+INSERT INTO ods.purchase_order_items (po_item_id, po_id, line_number, sku_code, ordered_qty, received_qty, unit_cost_local, updated_at, audit_sk, _batch_name)
+SELECT po_item_id, po_id, line_number, sku_code, ordered_qty, received_qty, unit_cost_local, updated_at, (SELECT MAX(audit_sk) FROM dw.dim_audit WHERE batch_name = '${BATCH_NAME}'), _batch_name FROM stg.purchase_order_items WHERE _batch_name = '${BATCH_NAME}';</sql>
+    <set_params>N</set_params>
+    <insert_field/>
+    <update_field/>
+    <delete_field/>
+    <read_field/>
+    <arguments>
+    </arguments>
+    <attributes/>
+    <GUI>
+      <xloc>288</xloc>
+      <yloc>160</yloc>
+    </GUI>
+  </transform>
+
+  <transform>
+    <name>Finish Audit</name>
+    <type>ExecSql</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name/>
+    </partitioning>
+    <connection>dw_db</connection>
+    <execute_each_row>N</execute_each_row>
+    <single_statement>N</single_statement>
+    <replace_variables>Y</replace_variables>
+    <quoteString>N</quoteString>
+    <sql>UPDATE dq.quarantine_pos_sales q
+SET error_reason = CASE
+        WHEN q.sku_code IS NULL THEN 'COL_SKU_NOT_NULL'
+        WHEN q.unit_price IS NULL OR q.unit_price &lt;= 0 THEN 'BIZ_PRICE_POSITIVE'
+        WHEN NOT EXISTS (SELECT 1 FROM stg.stores s WHERE s.store_id = q.store_id) THEN 'STR_STORE_EXISTS'
+    END
+WHERE q.audit_sk = (SELECT MAX(audit_sk) FROM dw.dim_audit WHERE batch_name = '${BATCH_NAME}') AND q.error_reason IS NULL;
+
+UPDATE dq.quarantine_customers
+SET error_reason = 'BIZ_CUST_DEDUP'
+WHERE audit_sk = (SELECT MAX(audit_sk) FROM dw.dim_audit WHERE batch_name = '${BATCH_NAME}') AND error_reason IS NULL;
+
+INSERT INTO dq.fact_dq_error_event
+    (date_key, time_key, audit_sk, dq_rule_sk, source_table, natural_key_ref, error_detail, detected_at)
+SELECT COALESCE(TO_CHAR(q.transaction_ts, 'YYYYMMDD')::INTEGER, -1),
+       COALESCE(TO_CHAR(q.transaction_ts, 'HH24MI')::INTEGER, -1),
+       q.audit_sk,
+       r.dq_rule_sk,
+       CASE WHEN q.error_reason = 'STR_STORE_EXISTS' THEN 'pos_transactions' ELSE 'pos_transaction_items' END,
+       q.transaction_number || ':' || q.line_number,
+       CASE q.error_reason
+           WHEN 'COL_SKU_NOT_NULL' THEN 'sku_code is null (transaction ' || q.transaction_id || ', line ' || q.line_number || ')'
+           WHEN 'BIZ_PRICE_POSITIVE' THEN 'unit_price &lt;= 0: ' || q.unit_price || ' (transaction ' || q.transaction_id || ', line ' || q.line_number || ')'
+           WHEN 'STR_STORE_EXISTS' THEN 'store_id not found in stg.stores: ' || q.store_id || ' (transaction ' || q.transaction_id || ')'
+       END,
+       CURRENT_TIMESTAMP
+FROM dq.quarantine_pos_sales q
+JOIN dq.dim_dq_rule r ON r.rule_code = q.error_reason
+WHERE q.audit_sk = (SELECT MAX(audit_sk) FROM dw.dim_audit WHERE batch_name = '${BATCH_NAME}');
+
+INSERT INTO dq.fact_dq_error_event
+    (date_key, time_key, audit_sk, dq_rule_sk, source_table, natural_key_ref, error_detail, detected_at)
+SELECT COALESCE(TO_CHAR(q.updated_at, 'YYYYMMDD')::INTEGER, -1),
+       COALESCE(TO_CHAR(q.updated_at, 'HH24MI')::INTEGER, -1),
+       q.audit_sk, r.dq_rule_sk, 'crm_customers', q.customer_code,
+       'Duplicate customer_code superseded by newest updated_at golden record: ' || q.customer_code,
+       CURRENT_TIMESTAMP
+FROM dq.quarantine_customers q
+JOIN dq.dim_dq_rule r ON r.rule_code = q.error_reason
+WHERE q.audit_sk = (SELECT MAX(audit_sk) FROM dw.dim_audit WHERE batch_name = '${BATCH_NAME}');
+
+INSERT INTO dq.fact_dq_error_event
+    (date_key, time_key, audit_sk, dq_rule_sk, source_table, natural_key_ref, error_detail, detected_at)
+SELECT COALESCE(TO_CHAR(c.updated_at, 'YYYYMMDD')::INTEGER, -1),
+       COALESCE(TO_CHAR(c.updated_at, 'HH24MI')::INTEGER, -1),
+       c.audit_sk, r.dq_rule_sk, 'crm_customers', c.customer_code,
+       'Invalid email format normalized to invalid@unknown.local: ' || COALESCE(c.email, '&lt;null&gt;'),
+       CURRENT_TIMESTAMP
+FROM ods.crm_customers c
+JOIN dq.dim_dq_rule r ON r.rule_code = 'COL_EMAIL_FORMAT'
+WHERE c.audit_sk = (SELECT MAX(audit_sk) FROM dw.dim_audit WHERE batch_name = '${BATCH_NAME}')
+  AND (c.email IS NULL OR c.email NOT LIKE '%@%.%');
+
+UPDATE ods.crm_customers
+SET email = 'invalid@unknown.local'
+WHERE audit_sk = (SELECT MAX(audit_sk) FROM dw.dim_audit WHERE batch_name = '${BATCH_NAME}')
+  AND (email IS NULL OR email NOT LIKE '%@%.%');
+
+UPDATE dw.dim_audit au
+SET status = 'SUCCESS',
+    rows_extracted = m.ex,
+    rows_rejected = m.rj,
+    dq_pass_rate = CASE WHEN m.ex = 0 THEN 100.00 ELSE ROUND(100.0 * (m.ex - m.rj) / m.ex, 2) END
+FROM (
+    SELECT
+        (SELECT COUNT(*) FROM stg.pos_transaction_items i
+          JOIN stg.pos_transactions t ON t.transaction_id = i.transaction_id
+          WHERE t._batch_name = '${BATCH_NAME}' AND i._batch_name = '${BATCH_NAME}')
+        + (SELECT COUNT(*) FROM stg.crm_customers WHERE _batch_name = '${BATCH_NAME}') AS ex,
+        (SELECT COUNT(*) FROM dq.quarantine_pos_sales WHERE audit_sk = (SELECT MAX(audit_sk) FROM dw.dim_audit WHERE batch_name = '${BATCH_NAME}'))
+        + (SELECT COUNT(*) FROM dq.quarantine_customers WHERE audit_sk = (SELECT MAX(audit_sk) FROM dw.dim_audit WHERE batch_name = '${BATCH_NAME}')) AS rj
+) m
+WHERE au.audit_sk = (SELECT MAX(audit_sk) FROM dw.dim_audit WHERE batch_name = '${BATCH_NAME}');</sql>
+    <set_params>N</set_params>
+    <insert_field/>
+    <update_field/>
+    <delete_field/>
+    <read_field/>
+    <arguments>
+    </arguments>
+    <attributes/>
+    <GUI>
+      <xloc>512</xloc>
+      <yloc>160</yloc>
+    </GUI>
+  </transform>
+
+  <transform_error_handling>
+  </transform_error_handling>
+  <attributes/>
+</pipeline>
